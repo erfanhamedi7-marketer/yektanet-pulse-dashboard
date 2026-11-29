@@ -563,4 +563,4 @@ When you change behaviour, update in the same commit:
 - the relevant section of this file (key points, options table, project rules, traps), and
 - `docs/dashboard-handoff.md` (Persian detail + one dated line in its history section + the date at its top).
 
-Each rendered dashboard, report and slide table or chart can export its visible data to XLSX. Chart workbooks also embed the chart image.
+Each rendered dashboard, report and slide table or chart can export all matching rows to XLSX before display limits or automatic Other grouping. Chart workbooks also embed the chart image.

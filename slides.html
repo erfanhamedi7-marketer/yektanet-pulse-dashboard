@@ -1532,11 +1532,14 @@ function tableHtml(R, s, d, groups, metricIds, dim){
   const dense = shown.length + (rest.length ? 1 : 0) > 8 || metricIds.length > 6;
   return `<table class="s-table ${dense ? 'dense' : ''}"><thead><tr>${head}</tr></thead><tbody>${body}${other}${tot}</tbody></table>`;
 }
-function renderTableSlide(R, s, num){
+function slideTableHtml(R, s){
   const defs = defsById(R), d = dataFor(s);
   const ms = (s.metrics || []).filter(id => defs[id] && defs[id].ok);
   const {dim, groups} = groupRows(R, d.rows, s.dim || 'medium');
-  const body = !d.rows.length ? '<div class="s-empty">توی این بازه دیتایی نیست</div>' : tableHtml(R, s, d, groups, ms, dim);
+  return !d.rows.length ? '<div class="s-empty">توی این بازه دیتایی نیست</div>' : tableHtml(R, s, d, groups, ms, dim);
+}
+function renderTableSlide(R, s, num){
+  const d = dataFor(s), body = slideTableHtml(R, s);
   return `<section class="slide">${slideHead(R, s, periodOf(d))}<div class="s-body">${body}</div>${slideFoot(R, num)}</section>`;
 }
 // ---------- Charts from an uploaded Excel / CSV file ----------
@@ -1770,6 +1773,9 @@ function drawChart(R, s, canvas){
     const g = groupRows(R, d.rows, s.dim || 'day');
     groups = g.groups; all = d.t;
     if(!g.dim.chrono && groups.length > 10){
+      const fullGroups = groups;
+      canvas.excelChartRows = seriesIndices => fullGroups.map(group =>
+        [group.name, ...seriesIndices.map(i => metricValue(ms[i], group.t, all))]);
       const rest = groups.slice(9);
       groups = groups.slice(0, 9).concat([{key:'__rest', name:'سایر', t:totals(rest.flatMap(x => x.rows))}]);
     }
@@ -2233,6 +2239,13 @@ function renderDeck(R){
     }
     applyEdits(slideEl, sid);
     const s = S.cfg.slides.find(x => x.id === sid);
+    const table = slideEl.querySelector('.s-table');
+    if(table) table.excelTable = () => {
+      const container = document.createElement('div');
+      container.innerHTML = slideTableHtml(R, {...s, maxRows:Infinity});
+      applyEdits(container, sid);
+      return container.querySelector('table');
+    };
     const cv = $('canvas[data-chart]', slideEl);
     if(cv){ const c = drawChart(R, s, cv); if(c) S.charts.push(c); }
   });

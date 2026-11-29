@@ -3406,7 +3406,7 @@ function renderSegmentCpaTable(project, joined, keyFn, elId, segLabel, copyValue
   st.segShowAll = st.segShowAll || {};
   const showAll = !!st.segShowAll[elId];
   const listed = showAll ? t.rows : t.rows.slice(0, SEG_TABLE_ROWS);
-  const body = listed.map(r=>`
+  const renderRows = rows => rows.map(r=>`
     <tr>
       <td class="campaign">${segFilterName(project, segDim, r.label)}${copyIcon(copyValueFn ? copyValueFn(r.label) : r.label)}</td>
       <td class="muted">${filterableName(project, 'main', r.campaignKey, r.campaign)}${copyIcon(r.campaign)}</td>
@@ -3419,6 +3419,7 @@ function renderSegmentCpaTable(project, joined, keyFn, elId, segLabel, copyValue
         ? `<td class="${r.vsBenchmark>0?'neg':'pos'}">${r.vsBenchmark>0?'▲':'▼'} ${Math.abs(r.vsBenchmark).toFixed(0)}٪</td>`
         : `<td class="muted">—</td>`}
     </tr>`).join('');
+  const body = renderRows(listed);
   // Every qualifying row (shown or folded away), added up: their combined CPA
   // against the project's average.
   const s = t.rows.reduce((a, r)=>({installs:a.installs + r.installs, share:a.share + r.installShare,
@@ -3453,6 +3454,7 @@ function renderSegmentCpaTable(project, joined, keyFn, elId, segLabel, copyValue
       ? `فقط ${fmtNum(SEG_TABLE_ROWS)} تای اول`
       : `نمایش همه‌ی ${fmtNum(t.rows.length)} ${escapeHtml(segLabel)} (${fmtNum(t.rows.length - SEG_TABLE_ROWS)} تای دیگه)`}</button>` : ''}
     ${t.smallCount > 0 ? `<div class="deep-subtext" style="margin-top:8px;">${fmtNum(t.smallCount)} ${escapeHtml(segLabel)} دیگه حجم ${escapeHtml(installLabel)} یا هزینه‌ی کمتری داشتن و نیومدن.</div>` : ''}`;
+  if (listed.length < t.rows.length) el.querySelector('table').excelBody = () => renderRows(t.rows);
   const more = el.querySelector('.seg-more');
   if(more) more.onclick = ()=>{ st.segShowAll[elId] = !showAll; renderSegmentCpaTable(project, joined, keyFn, elId, segLabel, copyValueFn); };
 }
@@ -3593,7 +3595,7 @@ function renderCampaignCpaTable(project, joined, elId){
   const unmatchedTag = r => !project.unmatchedGroups ? ''
     : !r.hasRef ? ` <span class="badge neutral">فقط هزینه، بدون ${escapeHtml(refSource)}</span>`
     : !r.hasCost ? ` <span class="badge neutral">فقط ${escapeHtml(refSource)}، بدون هزینه</span>` : '';
-  const body = shown.map(r=>{
+  const renderRows = rows => rows.map(r=>{
     const cpaCell = r.cpa!==null
       ? `<td>${fmtNum(r.cpa)}</td>`
       : r.cost<=0 ? `<td class="muted">بدون هزینه</td>`
@@ -3633,6 +3635,7 @@ function renderCampaignCpaTable(project, joined, elId){
         <td class="muted">${fmtNum(r.activeDays)}</td>
       </tr>`;
   }).join('');
+  const body = renderRows(shown);
 
   const more = t.rows.length > CPA_TABLE_MAX_ROWS
     ? `<button type="button" class="seg-more cpa-more">${showAll
@@ -3696,6 +3699,7 @@ function renderCampaignCpaTable(project, joined, elId){
         <tbody>${body}</tbody>${foot}
       </table>
     </div>` + more;
+  if (shown.length < t.rows.length) el.querySelector('table').excelBody = () => renderRows(t.rows);
   const btn = el.querySelector('.cpa-more');
   if(btn) btn.onclick = ()=>{ st.cpaShowAll[tableId] = !showAll; renderCampaignCpaTable(project, joined, elId); };
 }

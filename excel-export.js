@@ -32,14 +32,22 @@
     let rows, picture;
     if (target.tagName === 'CANVAS') {
       if (!chart) throw new Error('chart');
-      const series = chart.data.datasets.filter((_, i) => chart.isDatasetVisible(i));
-      rows = [['دسته', ...series.map(s => s.label || title)],
-        ...chart.data.labels.flatMap((label,i) => chart.getDataVisibility(i)
-          ? [[label, ...series.map(s => s.data[i] ?? null)]] : [])].map(row => row.map(value => ({value})));
+      const indices = chart.data.datasets.flatMap((_,i) => chart.isDatasetVisible(i) ? [i] : []);
+      const data = target.excelChartRows ? target.excelChartRows(indices) :
+        chart.data.labels.map((label,i) => [label, ...indices.map(j => chart.data.datasets[j].data[i] ?? null)]);
+      rows = [['دسته', ...indices.map(j => chart.data.datasets[j].label || title)], ...data]
+        .map(row => row.map(value => ({value})));
       picture = chart.toBase64Image();
     } else {
-      rows = Array.from(target.rows).filter(r => r.getClientRects().length).map(row =>
-        Array.from(row.cells).filter(c => c.getClientRects().length).flatMap(c =>
+      let table = target;
+      if (target.excelTable) table = target.excelTable();
+      else if (target.excelBody) {
+        table = target.cloneNode(true);
+        table.tBodies[0].innerHTML = target.excelBody();
+      }
+      const included = node => table !== target || node.getClientRects().length;
+      rows = Array.from(table.rows).filter(included).map(row =>
+        Array.from(row.cells).filter(included).flatMap(c =>
           [tableCell(c), ...Array(c.colSpan - 1).fill({value:null})]));
     }
     const {Workbook} = await library();
