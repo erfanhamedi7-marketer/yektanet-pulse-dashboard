@@ -376,8 +376,10 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
 - Drag handles (pointer events on `document`, never `setPointerCapture`): KPI cards and campaign tiles, table
   columns, whole slides in the deck (the deck folds while dragging; hidden slides keep their place) and in the
   settings list.
-- Presentation mode and exports use `snapshot()` (charts → PNG, edit controls removed). PDF = `#printDeck` +
-  `window.print()` with `@page {size:1280px 720px}`. HTML = standalone file with `#slideCss`. File name
+- Presentation mode and PDF use chart PNGs from `snapshot()`. PDF uses `#printDeck` and
+  `window.print()` with `@page {size:1280px 720px}`. The standalone HTML embeds its images, plotted
+  series and bundled Chart.js runtime for offline interaction. Buttons and RTL arrow keys navigate
+  slides on screen, and printing includes the whole deck. File name
   (`fileBase`): «گزارش کمپین <report title> - 2 تا 8 آبان» (Latin day numbers, Persian month, no year).
 
 ### 6.4 Storage (shared between browsers)

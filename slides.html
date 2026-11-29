@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="/auth.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script id="chartLibrary" src="/lib/chartjs/chart.umd.min.js"></script>
 <style>
   :root{
     --bg:#F7F3EA;
@@ -1774,16 +1774,23 @@ function drawChart(R, s, canvas){
     }
   }
   if(!ms.length) return null;
-  const labels = groups.map(g => g.name);
+  const spec = {type:s.chart || 'combo', th, labels:groups.map(g => g.name),
+    series:ms.map(id => ({label:defs[id].label, pct:!!defs[id].pct, formula:!!defs[id].formula,
+      money:!!defs[id].money, values:groups.map(g => metricValue(id, g.t, all))}))};
+  const chart = renderChartSpec(canvas, spec);
+  chartSpecs.set(canvas, spec);
+  return chart;
+}
+const chartSpecs = new WeakMap();
+function renderChartSpec(canvas, {type, th, labels, series}){
   const colors = [th.accent, th.second];
   const font = {family:FONT, size:15};
   const tick = def => v => def.formula ? fmtMetric(def,v) : def.pct ? faPct(v) : faCompact(v);
-  const type = s.chart || 'combo';
   let config;
   if(type === 'doughnut'){
-    const def = defs[ms[0]];
-    config = {type:'doughnut', data:{labels, datasets:[{data:groups.map(g => metricValue(ms[0], g.t, all)),
-      backgroundColor:groups.map((g, i) => i === 0 ? th.accent : i === 1 ? th.second : PIE[(i - 2) % PIE.length]), borderColor:'#fff', borderWidth:3}]},
+    const def = series[0];
+    config = {type:'doughnut', data:{labels, datasets:[{data:def.values,
+      backgroundColor:labels.map((g, i) => i === 0 ? th.accent : i === 1 ? th.second : PIE[(i - 2) % PIE.length]), borderColor:'#fff', borderWidth:3}]},
       options:{cutout:'58%', plugins:{legend:{position:'left', rtl:true, labels:{font:{...font, size:16}, padding:16, boxWidth:16, boxHeight:16,
         generateLabels(chart){
           const ds = chart.data.datasets[0], sum = ds.data.reduce((a, b) => a + b, 0);
@@ -1793,33 +1800,32 @@ function drawChart(R, s, canvas){
         tooltip:{rtl:true, callbacks:{label:c => `${c.label}: ${fmtMetric(def, c.raw)}`}}}}};
   }else{
     const horizontal = type === 'hbar';
-    const datasets = ms.map((id, i) => {
-      const def = defs[id];
+    const datasets = series.map((def, i) => {
       const asLine = type === 'line' || (type === 'combo' && i === 1);
       return {
         type: asLine ? 'line' : 'bar', label:def.label,
-        data:groups.map(g => metricValue(id, g.t, all)),
+        data:def.values,
         backgroundColor: asLine ? colors[i] : alpha(colors[i], i === 0 ? 0.9 : 0.75),
         borderColor: colors[i], borderWidth: asLine ? 3 : 0, borderRadius: asLine ? 0 : 8, maxBarThickness:56,
-        pointRadius: asLine ? (groups.length > 20 ? 2 : 4) : 0, pointBackgroundColor:'#fff', pointBorderWidth:2, tension:.3,
+        pointRadius: asLine ? (labels.length > 20 ? 2 : 4) : 0, pointBackgroundColor:'#fff', pointBorderWidth:2, tension:.3,
         spanGaps:true, yAxisID: horizontal ? undefined : (i === 0 ? 'y' : 'y1'), xAxisID: horizontal ? (i === 0 ? 'x' : 'x1') : undefined,
         order: asLine ? 0 : 1
       };
     });
-    const valAxis = (id, i) => ({
+    const valAxis = (def, i) => ({
       position: horizontal ? (i === 0 ? 'bottom' : 'top') : (i === 0 ? 'right' : 'left'),
       beginAtZero:true, grid:{display:i === 0, color:'#F0EBE1'}, border:{display:false},
-      ticks:{font, color:'#6B6E7C', callback:tick(defs[id]), maxTicksLimit:6},
-      title:{display:true, text:defs[id].label + (defs[id].money ? ' (تومان)' : ''), font:{...font, size:14, weight:'600'}, color:colors[i]}
+      ticks:{font, color:'#6B6E7C', callback:tick(def), maxTicksLimit:6},
+      title:{display:true, text:def.label + (def.money ? ' (تومان)' : ''), font:{...font, size:14, weight:'600'}, color:colors[i]}
     });
     const catAxis = {grid:{display:false}, border:{color:'#E5DFD2'},
       ticks:{font, color:'#3E424C', autoSkip:true, maxRotation:0, autoSkipPadding:14,
              callback(v){ const l = this.getLabelForValue(v); return String(l).length > 22 ? String(l).slice(0, 21) + '…' : l; }}};
-    const scales = horizontal ? {y:{...catAxis, position:'right'}, x:valAxis(ms[0], 0)} : {x:catAxis, y:valAxis(ms[0], 0)};
-    if(ms[1]) scales[horizontal ? 'x1' : 'y1'] = valAxis(ms[1], 1);
+    const scales = horizontal ? {y:{...catAxis, position:'right'}, x:valAxis(series[0], 0)} : {x:catAxis, y:valAxis(series[0], 0)};
+    if(series[1]) scales[horizontal ? 'x1' : 'y1'] = valAxis(series[1], 1);
     config = {type:'bar', data:{labels, datasets}, options:{indexAxis: horizontal ? 'y' : 'x', scales,
       plugins:{legend:{position:'top', align:'start', rtl:true, labels:{font:{...font, size:16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
-        tooltip:{rtl:true, callbacks:{label:c => `${c.dataset.label}: ${fmtMetric(defs[ms[c.datasetIndex]], c.raw)}`}}}}};
+        tooltip:{rtl:true, callbacks:{label:c => `${c.dataset.label}: ${fmtMetric(series[c.datasetIndex], c.raw)}`}}}}};
   }
   // Sized from the slide's own 1280×720 layout: a responsive chart would
   // measure the scaled-down frame on a phone and draw itself a quarter size.
@@ -3434,7 +3440,7 @@ function wireSettings(R){
 // ---------- Snapshots: presentation and exports ----------
 // A slide as a self-contained node: charts become pictures, nothing is
 // editable, the editing-only controls and empty placeholders are gone.
-function snapshot(slideEl){
+function snapshot(slideEl, interactive){
   const clone = slideEl.cloneNode(true);
   // Embed only the visible rectangle in the client-facing copy. The editor
   // keeps the original so a crop can be adjusted later.
@@ -3455,6 +3461,11 @@ function snapshot(slideEl){
   });
   const srcCanvases = $$('canvas', slideEl), dstCanvases = $$('canvas', clone);
   dstCanvases.forEach((c, i) => {
+    const spec = interactive && chartSpecs.get(srcCanvases[i]);
+    if(spec){
+      c.dataset.chartSpec = JSON.stringify(spec);
+      return;
+    }
     const img = document.createElement('img');
     img.alt = '';
     try{ img.src = srcCanvases[i].toDataURL('image/png'); }catch(e){}
@@ -3471,12 +3482,12 @@ function snapshot(slideEl){
   clone.style.transform = 'none';
   return clone;
 }
-async function deckSnapshots(){
+async function deckSnapshots(interactive = false){
   const slides = $$('#deck .s-frame > .slide');
   try{
     await Promise.all($$('#deck .mock-screen img').map(img => img.decode()));
     if(slides.some(s => !s.isConnected)) return [];
-    return slides.map(snapshot);
+    return slides.map(sl => snapshot(sl, interactive));
   }catch{ toast('تصویر آماده نشد. گزارش را دوباره باز کن.'); return []; }
 }
 
@@ -3576,34 +3587,99 @@ function download(name, text, type){
 }
 async function exportHtml(){
   const R = S.report;
-  const slides = await deckSnapshots();
+  const title = R.title + ' — ' + S.cfg.title + (S.data.win ? ' — ' + periodLabel(S.data.win.from, S.data.win.to) : '');
+  const filename = fileBase() + '.html';
+  const slides = await deckSnapshots(true);
   if(!slides.length) return;
+  let library = '';
+  try{
+    const images = slides.flatMap(sl => $$('img[src]', sl)).filter(img => !img.src.startsWith('data:'));
+    const sources = new Map(await Promise.all([...new Set(images.map(img => img.src))].map(async src => {
+      const res = await fetch(src);
+      if(!res.ok) throw Error();
+      const blob = await res.blob();
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      return [src, data];
+    })));
+    images.forEach(img => { img.src = sources.get(img.src); });
+    if(slides.some(sl => sl.querySelector('[data-chart-spec]'))){
+      const res = await fetch($('#chartLibrary').src);
+      if(!res.ok) throw Error();
+      library = await res.text();
+    }
+  }catch{ toast('تصویر یا فایل نمودار بارگیری نشد. خروجی HTML را دوباره بگیر.'); return; }
   const frames = slides.map(sl => `<div class="x-frame">${sl.outerHTML}</div>`).join('\n');
   const doc = `<!DOCTYPE html>
 <html lang="fa" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${esc(R.title + ' — ' + S.cfg.title + (S.data.win ? ' — ' + periodLabel(S.data.win.from, S.data.win.to) : ''))}</title>
+<title>${esc(title)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>${$('#slideCss').textContent}
 html,body{margin:0;background:#F2EDE1;}
-.x-deck{max-width:1280px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:24px;}
+.x-deck{max-width:1280px;margin:0 auto;padding:12px;}
+.x-nav{display:flex;gap:16px;align-items:center;justify-content:center;padding:12px;font-family:Vazirmatn,system-ui,sans-serif;}
+.x-nav button{font:inherit;min-height:44px;padding:4px 18px;background:white;color:#292822;border:1px solid #d8d3c9;border-radius:8px;cursor:pointer;}
+.x-nav button:disabled{opacity:.45;}
 .x-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:#fff;box-shadow:0 24px 48px -28px rgba(58,46,24,.38);}
 .x-frame > .slide{position:absolute;top:0;right:0;transform-origin:top right;}
 .x-empty{display:none !important;}
 @media print{@page{size:1280px 720px;margin:0;} html,body{background:#fff;} .x-deck{padding:0;gap:0;max-width:none;}
+  .x-nav{display:none;} .x-deck .x-frame[hidden]{display:block;}
   .x-frame{width:1280px;height:720px;aspect-ratio:auto;border-radius:0;box-shadow:none;break-after:page;page-break-after:always;}
   .x-frame:last-child{break-after:auto;page-break-after:auto;} .x-frame > .slide{transform:none !important;}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head>
-<body><main class="x-deck">
+<body><nav class="x-nav" aria-label="جابه‌جایی بین اسلایدها"><button id="prev" type="button">قبلی</button><span id="count" role="status"></span><button id="next" type="button">بعدی</button></nav><main class="x-deck">
 ${frames}
 </main>
 <script>
-function fit(){document.querySelectorAll('.x-frame').forEach(function(f){f.firstElementChild.style.transform='scale('+(f.clientWidth/1280)+')';});}
-fit();window.addEventListener('resize',fit);
+${library.replace(/<\/script/gi, '<\\/script')}
+<\/script><script>
+const NF = {}, FONT = ${JSON.stringify(FONT)}, PIE = ${JSON.stringify(PIE)};
+const faPct = ${faPct.toString()};
+${[fa, faCompact, fmtMetric, alpha, renderChartSpec, startHtmlViewer].map(fn => fn.toString()).join('\n')}
+startHtmlViewer();
 <\/script>
 </body></html>`;
-  download(fileBase() + '.html', doc, 'text/html');
+  download(filename, doc, 'text/html');
+}
+
+// Copied into the downloaded document. Only the displayed chart series travel with it.
+function startHtmlViewer(){
+  const frames = Array.from(document.querySelectorAll('.x-frame'));
+  const prev = document.getElementById('prev'), next = document.getElementById('next');
+  let active = 0;
+  document.querySelectorAll('[data-chart-spec]').forEach(canvas => {
+    renderChartSpec(canvas, JSON.parse(canvas.dataset.chartSpec));
+    delete canvas.dataset.chartSpec;
+  });
+  function show(index){
+    active = Math.max(0, Math.min(frames.length - 1, index));
+    frames.forEach((frame, i) => { frame.hidden = i !== active; });
+    const frame = frames[active];
+    frame.firstElementChild.style.transform = 'scale(' + frame.clientWidth / 1280 + ')';
+    document.getElementById('count').textContent = fa(active + 1) + ' از ' + fa(frames.length);
+    prev.disabled = active === 0;
+    next.disabled = active === frames.length - 1;
+  }
+  prev.onclick = () => show(active - 1);
+  next.onclick = () => show(active + 1);
+  document.addEventListener('keydown', e => {
+    if(e.altKey || e.ctrlKey || e.metaKey) return;
+    if(['ArrowLeft','PageDown'].includes(e.key)) show(active + 1);
+    else if(['ArrowRight','PageUp'].includes(e.key)) show(active - 1);
+    else if(e.key === 'Home') show(0);
+    else if(e.key === 'End') show(frames.length - 1);
+    else return;
+    e.preventDefault();
+  });
+  window.addEventListener('resize', () => show(active));
+  show(0);
 }
 
 // ---------- Start ----------
