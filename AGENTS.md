@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 24 Nov 2026.
+Last updated: 29 Nov 2026.
 
 ---
 
@@ -349,6 +349,7 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
   ≤ 10 sheets, ≤ 1000 rows, ≤ 30 columns, ≤ 8 MB; the header row is the first non-empty row. Numbers via
   `parseNum` (Persian digits, `,`/`٬`, `%`, «تومان», `(1,234)`). Metric ids `f:<colIndex>`; rows keep the file's
   order. The data lives in `cfg` (so it travels with templates and the server store); report filters don't apply.
+- Drag a slide group by its settings grip to reorder the groups and their members in the deck. Ungrouped slides retain their positions, and each group retains its internal slide order.
 - **Slide groups** (`cfg.slideGroups = [{id, name, campaigns?, parts?, period?}]`, card «گروه‌های اسلاید»; a slide
   joins with `slide.group`). A group's campaigns/parts/period apply to all its slides; a slide's own setting wins
   (`effectiveOf(slide)` → used by `dataFor`, `slideParts`). «کپی گروه» clones every member slide (settings +

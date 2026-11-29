@@ -2735,7 +2735,7 @@ function renderSettings(R){
         const gc = Array.isArray(g.campaigns), gset = new Set(gc ? g.campaigns : []);
         const listed = opts.filter(o => (o.active || gset.has(o.key)) && (!Array.isArray(g.parts) || g.parts.includes(o.part.id)));
         return `<details class="slide-set" id="sgrp-${esc(g.id)}" ${S.focusSGroup === g.id ? 'open' : ''}>
-          <summary><span class="num">${fa(gi + 1)}</span><span class="t">${esc(g.name || 'گروه بی‌نام')}<span class="ty">${fa(members.length)} اسلاید${gc ? ' — کمپین‌های انتخابی' : ''}${g.period ? ' — بازه‌ی جدا' : ''}</span></span></summary>
+          <summary><button type="button" class="slide-grip" data-groupgrip title="بکش تا جای گروه و اسلایدهاش عوض بشه" aria-label="جابه‌جا کردن گروه اسلاید" onclick="event.preventDefault()">⠿</button><span class="num">${fa(gi + 1)}</span><span class="t">${esc(g.name || 'گروه بی‌نام')}<span class="ty">${fa(members.length)} اسلاید${gc ? ' — کمپین‌های انتخابی' : ''}${g.period ? ' — بازه‌ی جدا' : ''}</span></span></summary>
           <div class="body">
             <div class="row"><label class="field"><span>اسم گروه</span><input class="inp" data-sgname="${gi}" value="${esc(g.name || '')}" placeholder="مثلاً بخش وب"></label></div>
             <div class="field"><span>اسلایدهای این گروه</span><div class="metric-checks">
@@ -3198,11 +3198,13 @@ function wireSettings(R){
   // window scrolls near its edges, and the drop saves the full order (hidden
   // slides included — they are listed here).
   view.addEventListener('pointerdown', e => {
-    const grip = e.target.closest('[data-setgrip]');
-    if(!grip) return;
+    const grip = e.target.closest('[data-setgrip],[data-groupgrip]');
+    if(!grip || !e.isPrimary || e.button !== 0) return;
+    const sortingGroups = grip.hasAttribute('data-groupgrip');
     e.preventDefault();
     const item = grip.closest('.slide-set'), list = item.parentElement;
-    const sets = () => $$('.slide-set', list);
+    const sets = () => $$(':scope > .slide-set', list);
+    const original = sets();
     const tail = sets().pop().nextElementSibling;
     const open = sets().filter(x => x.open).map(x => x.id);
     const before = item.getBoundingClientRect().top;
@@ -3222,15 +3224,28 @@ function wireSettings(R){
       timer = requestAnimationFrame(edge);
     };
     timer = requestAnimationFrame(edge);
-    const move = ev => { lastY = ev.clientY; place(); };
-    const up = () => {
+    const move = ev => { if(ev.pointerId === e.pointerId){ lastY = ev.clientY; place(); } };
+    const up = ev => {
+      if(ev.pointerId !== e.pointerId) return;
       cancelAnimationFrame(timer);
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
       document.removeEventListener('pointercancel', up);
-      const byId = new Map(cfg.slides.map(x => [x.id, x]));
-      cfg.slides = sets().map(x => byId.get(x.id.replace(/^set-/, ''))).filter(Boolean);
-      saveCfg();
+      const ordered = sets();
+      if(ev.type === 'pointerup' && ordered.some((x, i) => x !== original[i])){
+        if(sortingGroups){
+          const groups = new Map(cfg.slideGroups.map(g => [g.id, g]));
+          cfg.slideGroups = ordered.map(x => groups.get(x.id.slice('sgrp-'.length)));
+          // Fill the existing grouped slots in deck order, keeping ungrouped slides in place.
+          const members = cfg.slideGroups.flatMap(g => cfg.slides.filter(s => s.group === g.id));
+          let i = 0;
+          cfg.slides = cfg.slides.map(s => groups.has(s.group) ? members[i++] : s);
+        }else{
+          const byId = new Map(cfg.slides.map(x => [x.id, x]));
+          cfg.slides = ordered.map(x => byId.get(x.id.slice('set-'.length)));
+        }
+        saveCfg();
+      }
       rerender(open);
       const moved = document.getElementById(item.id);
       if(moved) moved.scrollIntoView({block:'center'});
