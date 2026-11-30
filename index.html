@@ -1393,7 +1393,9 @@ function yektanetExportSections(){
     theme: part.theme,
     // A part that reads its conversions from another tab overrides the above.
     ...(part.extra || {})
-  })).flatMap(section => section.id === 'tara' ? [section, taraAppSection()] : [section]);
+  })).flatMap(section => section.id === 'tara'
+    ? [section, taraAppSection(), ...(CORE_MODE ? [taraBlackFridaySection(section)] : [])]
+    : [section]);
 }
 
 // Tara's app install campaigns: App Metrica installs and Sign Ups against the
@@ -1855,13 +1857,13 @@ function addExtras(target, extras){
   Object.entries(extras||{}).forEach(([k,v])=>{ target[k] = (target[k]||0) + v; });
   return target;
 }
-function normalizeCostRows(rows, impressionsCol, clicksCol, diag, extraCols, costCol){
+function normalizeCostRows(rows, impressionsCol, clicksCol, diag, extraCols, costCol, campaignCol = 'Campaign'){
   impressionsCol = impressionsCol || 'Impressions';
   clicksCol = clicksCol || 'Clicks';
   costCol = costCol || 'Cost';   // Talaeen CPA reads "Panel Cost"
   return rows.map(r=>{
     const date = normDate(r['Date']);
-    const campaign = normCampaign(r['Campaign']);
+    const campaign = normCampaign(r[campaignCol]);
     const cost = toNumber(r[costCol]);
     const rawCost = String(r[costCol]===undefined||r[costCol]===null ? '' : r[costCol]).trim();
     if(!date || !campaign){
@@ -1872,7 +1874,7 @@ function normalizeCostRows(rows, impressionsCol, clicksCol, diag, extraCols, cos
     }
     // Cell had something in it but we read 0 — an unsupported number format.
     if(diag && rawCost && !/^[0-]*$/.test(latinizeDigits(rawCost).replace(/\D/g,'')||'0') && cost===0) diag.unreadableCost++;
-    return {sourceRow:r, date, campaign, campaignLabel: cellText(r['Campaign']),
+    return {sourceRow:r, date, campaign, campaignLabel: cellText(r[campaignCol]),
             // Only some Yektanet exports carry it (پویا - هدفمند, اپلیکیشن - کلیکی…);
             // the client message groups campaigns by it.
             type: cellText(r['Campaign Type']),
@@ -5382,7 +5384,7 @@ async function loadProject(project){
     if(CORE_MODE) project.extraMetricCols.cost = numberColumns(costRows,
       [project.impressionsCol, project.clicksCol, project.costCol, project.conversionCol, project.installsCol, ...project.extraMetricCols.ref]);
     project.rawCost = normalizeCostRows(costRows, project.impressionsCol, project.clicksCol, diag,
-                                        [...new Set([...(project.costExtraCols||[]).map(m=>m.col), ...project.extraMetricCols.cost])], project.costCol);
+                                        [...new Set([...(project.costExtraCols||[]).map(m=>m.col), ...project.extraMetricCols.cost])], project.costCol, project.costCampaignCol);
     addSlideSourceMetrics(project, project.costSheet, costRows, project.rawCost, 'cost');
     // campaignKey folds the campaigns two sheets name differently into one key
     // on both sides, before anything joins them (Talasea's apps: see

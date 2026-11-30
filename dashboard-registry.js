@@ -42,3 +42,32 @@ async function loadDashboardPages(projects,builtins,excluded=[]) {
   }
 }
 if (typeof module !== 'undefined') module.exports = {pageFromRow,loadDashboardPages};
+
+function taraBlackFridaySection(tara){
+  const sheet = 'Yandex - Pivot (Values)';
+  const campaignCol = 'UTM Campaign';
+  return {
+    id: 'tara-black-friday',
+    group: tara.group,
+    groupTitle: tara.groupTitle,
+    title: 'تارا - بلک فرایدی',
+    partTitle: 'تارا - بلک فرایدی',
+    subtitle: sheet,
+    logo: tara.logo,
+    theme: tara.theme,
+    spreadsheetId: '1OJcJVwBH2qBftWC9W1ddVgnPXfRuQdzYjYWbGWPqv5Q',
+    refSheet: sheet,
+    costSheet: sheet,
+    refCampaignCol: campaignCol,
+    costCampaignCol: campaignCol,
+    conversionCol: 'Sessions',
+    conversionLabel: 'سشن یاندکس',
+    cpaLabel: 'هزینه به ازای سشن یاندکس',
+    costExtraCols: [{col: 'Sessions (Yektanet)', label: 'سشن یکتانت'}],
+    impressionsCol: 'Impression',
+    clicksCol: 'Click',
+    hideSegmentAnalysis: true,
+    ownDateFilter: true,
+    defaultRangeDays: 30
+  };
+}
