@@ -1120,6 +1120,14 @@ const tplSuffix = id => id === MAIN_TPL ? '' : '.' + id;
 const cfgKeyOf = (R, id) => 'slides:cfg:' + R.id + tplSuffix(id);
 const cfgKey = R => cfgKeyOf(R, activeTpl(R));
 function saveTplList(R, list){ store.set(tplListKey(R), {list}); }
+const TARA_BLACK_FRIDAY_TEMPLATE = 'تارا - بلک فرایدی (کپی)';
+function taraBlackFridayTemplate(R){
+  if(R.id !== 'tara-black-friday' || tplList(R).some(t => t.name === TARA_BLACK_FRIDAY_TEMPLATE)) return null;
+  const tara = R.campaignTypeSources?.get('tara')?.part;
+  if(!tara) return null;
+  const template = tplList(tara).find(t => t.name === TARA_BLACK_FRIDAY_TEMPLATE);
+  return template ? store.get(cfgKeyOf(tara, template.id), null) : null;
+}
 const SLIDE_TYPES = {
   desktop:'اسکرین‌شات دسکتاپ', mobile:'اسکرین‌شات موبایل',
   cover:'جلد', campaigns:'کمپین‌های اجرا شده (نوع کمپین‌ها)', kpis:'آمار کلی (کارت‌ها)', chart:'نمودار', table:'جدول مقایسه', text:'متن / تحلیل', section:'جداکننده'
@@ -2675,6 +2683,7 @@ function renderSettings(R){
       <div class="set-foot" style="margin-top:10px">
         <button type="button" class="btn sm" id="tplNewCopy">+ قالب تازه (کپی از قالب باز)</button>
         <button type="button" class="btn sm" id="tplNewBlank">+ قالب تازه (ساختار پیش‌فرض)</button>
+        ${taraBlackFridayTemplate(R) ? '<button type="button" class="btn sm" id="tplCopyFromTara">کپی «تارا - بلک فرایدی (کپی)» از تارا</button>' : ''}
       </div>
     </section>
 
@@ -3418,21 +3427,28 @@ function wireSettings(R){
   });
   // Templates.
   wireTemplatePicker(R);
+  const addTemplate = (name, source) => {
+    const id = 't' + uid();
+    if(source && !store.set(cfgKeyOf(R, id), source)){
+      toast('ذخیره‌ی قالب تازه ممکن نشد');
+      return;
+    }
+    saveTplList(R, tplList(R).concat([{id, name}]));
+    switchTemplate(R, id, 'settings');
+    toast('قالب «' + name + '» ساخته و باز شد');
+  };
   const tplNew = fromId => {
     const name = prompt('اسم قالب تازه:', fromId ? (tplList(R).find(t => t.id === fromId) || {}).name + ' (کپی)' : 'قالب تازه');
     if(name === null) return;
-    const id = 't' + uid();
-    const list = tplList(R).concat([{id, name:name.trim() || 'قالب تازه'}]);
     // A copy takes the whole settings of the template it copies (slides, filters,
     // saved text); a blank one starts from the default structure.
-    if(fromId){
-      const src = fromId === activeTpl(R) ? S.cfg : store.get(cfgKeyOf(R, fromId), {});
-      store.set(cfgKeyOf(R, id), JSON.parse(JSON.stringify(src)));
-    }
-    saveTplList(R, list);
-    switchTemplate(R, id, 'settings');
-    toast('قالب «' + (name.trim() || 'قالب تازه') + '» ساخته و باز شد');
+    const source = fromId ? (fromId === activeTpl(R) ? S.cfg : store.get(cfgKeyOf(R, fromId), {})) : null;
+    addTemplate(name.trim() || 'قالب تازه', source);
   };
+  $('#tplCopyFromTara')?.addEventListener('click', () => {
+    const source = taraBlackFridayTemplate(R);
+    if(source) addTemplate(TARA_BLACK_FRIDAY_TEMPLATE, source);
+  });
   $('#tplNewCopy').addEventListener('click', () => tplNew(activeTpl(R)));
   $('#tplNewBlank').addEventListener('click', () => tplNew(null));
   $$('[data-tplcopy]').forEach(b => b.addEventListener('click', () => tplNew(b.dataset.tplcopy)));
