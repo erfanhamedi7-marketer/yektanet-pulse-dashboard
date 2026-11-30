@@ -1028,11 +1028,16 @@ function guessMedium(key){
 // sheet's Campaign Type column; the medium follows whichever type applies.
 function sheetType(R, key){
   const {part, raw} = splitKey(R, key);
-  return core.campaignTypes(part)[raw] || '';
+  const source = R.campaignTypeSources?.get(part.campaignTypeSource);
+  return core.campaignTypes(part)[raw] || (source?.part._loaded && core.campaignTypes(source.part)[raw]) || '';
 }
 function autoMedium(R, key){
-  const t = (S.cfg.types && S.cfg.types[key]) || sheetType(R, key);
-  return (t && core.campaignTypeGroup(t)) || guessMedium(splitKey(R, key).raw) || 'سایر';
+  const {part, raw} = splitKey(R, key);
+  const inherited = R.campaignTypeSources?.get(part.campaignTypeSource)?.cfg;
+  const ownType = S.cfg.types?.[key];
+  if(!ownType && inherited?.mediums?.[raw]) return inherited.mediums[raw];
+  const t = ownType || inherited?.types?.[raw] || sheetType(R, key);
+  return (t && core.campaignTypeGroup(t)) || guessMedium(raw) || 'سایر';
 }
 function mediumOf(R, key){
   return (S.cfg.mediums && S.cfg.mediums[key]) || autoMedium(R, key);
@@ -1939,16 +1944,18 @@ async function openReport(R, view){
   if(!S.report || S.report.id !== R.id){
     S.report = R; S.data = null; S.cache = {};
     document.body.style.setProperty('--page-accent', themeOf(R).accent);
-    const todo = R.parts.filter(p => !p._loaded);
+    const sources = PROJ.filter(p => R.parts.some(part => part.campaignTypeSource === p.id));
+    const todo = [...new Set([...R.parts, ...sources])].filter(p => !p._loaded);
     if(todo.length){
       $('#view').innerHTML = `<div class="loading-box"><span class="spinner"></span>در حال خوندن شیت‌های ${esc(R.title)}…</div>`;
       setStatus('loading', 'در حال خوندن شیت…');
       await Promise.all(todo.map(async p => { await core.loadProject(p); p._loaded = !p.error; }));
       if(S.report !== R) return;
     }
-    // This report's settings, template and edits as the server has them.
-    await remoteLoad(R.id + '|');
+    // The report inherits campaign types from the source's active template.
+    await Promise.all([R.id, ...sources.map(p => p.id)].map(id => remoteLoad(id + '|')));
     if(S.report !== R) return;
+    R.campaignTypeSources = new Map(sources.map(part => [part.id, {part, cfg:store.get(cfgKey(part), null)}]));
     const bad = R.parts.filter(p => p.error);
     if(bad.length){
       $('#view').innerHTML = `${backBar(R)}${bad.map(p => `<div class="error-box">${esc(p.title)}: ${esc(p.error)}</div>`).join('')}`;

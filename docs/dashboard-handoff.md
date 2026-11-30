@@ -194,7 +194,7 @@
 - **Gold Affiliate** (عرفان ۱۱ نوامبر): تو `GA4 - Daily Report` ترافیک گلد افیلیت با Campaign = `goldaffiliate` میاد و کمپین واقعی یکتانت (`inapp-cpc-ga`، `push-cpc-ga`، `push-cpc-tn-ga`، `p-cntx-ga`، `p-kw-ga`، `sms-mn2-19a-ga`، `pvrub-mr-19ab-ga`…) تو ستون **Session Medium**ـه. گزینه‌ی تازه‌ی `refRowMap` (بعد از `rowFilter`، روی ردیف خام GA4) برای این ردیف‌ها Campaign = Session Medium و Campaign Name = «Gold Affiliate» می‌ذاره، پس با هزینه‌ی همون کمپین‌ها join می‌شن و تو فیلتر Campaign Name یه اسم «Gold Affiliate» میاد. `readCampaignNames` حالا اسم واقعی رو به «Other» ترجیح می‌ده (`sms-mn1-19a-ga` یه ردیف گلد و یه ردیف خودش با Other داشت و قبلاً Other می‌شد). تو `index.html` و `report.html`. چک‌شده با Python (۲۸ اکتبر تا ۱۰ نوامبر، ۱۱ کمپین): هزینه ۱۶۴,۸۷۴,۲۱۸، سشن ۱۹,۳۸۳، Form OTP ۶۴۰. ردیف‌های گلد از ۷ نوامبر شروع می‌شن.
 
 ### تارا — `tara`
-- در گزارش هفتگی، زیرتب **تارا - بلک فرایدی** (`tara-black-friday`) تب `Yandex - Pivot (Values)` را از همان فایل تارا می‌خواند. هزینه، کلیک، نمایش و سشن‌ها بر اساس `Date` و `UTM Campaign` جمع می‌شوند. هزینهٔ هر سشن یاندکس از تقسیم هزینهٔ کل بر `Sessions` به دست می‌آید. `Sessions (Yektanet)` جداگانه نمایش داده می‌شود.
+- در گزارش هفتگی، زیرتب **تارا - بلک فرایدی** (`tara-black-friday`) تب `Yandex - Pivot (Values)` را از همان فایل تارا می‌خواند. هزینه، کلیک، نمایش و سشن‌ها بر اساس `Date` و `Campaign` جمع می‌شوند. هزینهٔ هر سشن یاندکس از تقسیم هزینهٔ کل بر `Sessions` به دست می‌آید. `Sessions (Yektanet)` جداگانه نمایش داده می‌شود.
 - از ۲۴ اکتبر دو زیرتب (`group: 'tara'`): **تارا** و **تارا - اپلیکیشن**.
 - **تارا** (`tara`): شیت `1OJcJVwBH2qBftWC9W1ddVgnPXfRuQdzYjYWbGWPqv5Q`، تب `Yektanet - Export`. تبدیل `Lead`، «نصب» = Sessions. همه‌ی کمپین‌ها (شامل sms-pr و *-s بدون هزینه) **به‌جز `inapp-cpi*`** (`keep` + `dropLabel`).
 - **تارا - اپلیکیشن** (`tara-app`، تابع `taraAppSection()`): مرجع `Tara - App Metrica` (Date `M/D/YYYY`, Network, Campaign, Ad Group, Creative, Total Installs, Sign Up) × هزینه از `Yektanet - Export`. فقط کمپین‌های `inapp-cpi*` (Campaign Type «اپلیکیشن - نصب»: inapp-cpi-11/-24/-31/-vid/-bnr). تبدیل اصلی **Sign Up**، Install = Total Installs، کارت و ستون **هزینه به ازای Install (CPI)** با `costPerMetrics`، جدول Adgroup/Creative داره. `refCampaignsFromCost`. هزینه‌ی یه روز کمپین فقط وقتی حساب می‌شه که App Metrica اون روز ردیف داشته باشه.
@@ -618,3 +618,5 @@
 
 ۳۰ نوامبر ۲۰۲۶ — زیرتب «تارا - بلک فرایدی» با منبع `Yandex - Pivot (Values)` به گزارش هفتگی اضافه شد.
 همین منبع در گزارش اسلایدی با شناسهٔ `tara-black-friday` در دسترس است. ساخت اسلاید و انتخاب ستون‌های عددی آن با کلید تاریخ و UTM Campaign انجام می‌شود.
+
+۳۰ نوامبر ۲۰۲۶ — گزارش‌های بلک فرایدی تارا کمپین‌ها را از ستون `Campaign` می‌خوانند. گزارش اسلایدی نوع کمپین‌های هم‌نام را از تنظیمات قالب فعال تارا و ستون `Campaign Type` در تب `Yektanet - Export` می‌گیرد. تنظیم دستی در خود گزارش بلک فرایدی اولویت دارد.

@@ -258,8 +258,10 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
 - **تارا** group `tara`: Tara (`Yektanet - Export`, `Lead`, all except `inapp-cpi*`) and Tara App (`Tara - App
   Metrica` Sign Up × cost, only `inapp-cpi*`, CPI card).
   The weekly report and the slide deck also have **تارا - بلک فرایدی** (`tara-black-friday`). They read cost, clicks, impressions
-  and both session counts from `Yandex - Pivot (Values)` in Tara's existing workbook, grouped by Date and
-  UTM Campaign. Cost per Yandex session uses the `Sessions` column.
+  and both session counts from `Yandex - Pivot (Values)` in Tara's existing workbook, grouped by `Date` and
+  `Campaign`. The Black Friday slide deck inherits campaign types from Tara's active slide template and
+  the `Campaign Type` column used by Tara, with its own manual overrides taking precedence.
+  Cost per Yandex session uses the `Sessions` column.
 - **تکنوپی** `technopay` — `Validation` main, cost per `Lead`; GA4 `Validation` comparison (`compareConversion`).
 - **طلاسی** group `talasea` — web tabs `Talasea - Web`, `Noghresea - Web`, `Meschi - Web` (KYC), and app parts
   (`kind:'cpi'`, Metrix installs × App cost, joined per campaign since 31 Oct, `campaignKey` for two spellings).

@@ -45,7 +45,6 @@ if (typeof module !== 'undefined') module.exports = {pageFromRow,loadDashboardPa
 
 function taraBlackFridaySection(tara){
   const sheet = 'Yandex - Pivot (Values)';
-  const campaignCol = 'UTM Campaign';
   return {
     id: 'tara-black-friday',
     group: tara.group,
@@ -58,8 +57,7 @@ function taraBlackFridaySection(tara){
     spreadsheetId: '1OJcJVwBH2qBftWC9W1ddVgnPXfRuQdzYjYWbGWPqv5Q',
     refSheet: sheet,
     costSheet: sheet,
-    refCampaignCol: campaignCol,
-    costCampaignCol: campaignCol,
+    campaignTypeSource: tara.id,
     conversionCol: 'Sessions',
     conversionLabel: 'سشن یاندکس',
     cpaLabel: 'هزینه به ازای سشن یاندکس',
