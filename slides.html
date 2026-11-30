@@ -1121,11 +1121,14 @@ const cfgKeyOf = (R, id) => 'slides:cfg:' + R.id + tplSuffix(id);
 const cfgKey = R => cfgKeyOf(R, activeTpl(R));
 function saveTplList(R, list){ store.set(tplListKey(R), {list}); }
 const TARA_BLACK_FRIDAY_TEMPLATE = 'تارا - بلک فرایدی (کپی)';
+const TARA_BLACK_FRIDAY_SOURCE_TEMPLATE = 'کمپین بلک فرایدی (کپی)';
 function taraBlackFridayTemplate(R){
   if(R.id !== 'tara-black-friday' || tplList(R).some(t => t.name === TARA_BLACK_FRIDAY_TEMPLATE)) return null;
   const tara = R.campaignTypeSources?.get('tara')?.part;
   if(!tara) return null;
-  const template = tplList(tara).find(t => t.name === TARA_BLACK_FRIDAY_TEMPLATE);
+  const templates = tplList(tara);
+  const template = templates.find(t => t.name === TARA_BLACK_FRIDAY_SOURCE_TEMPLATE)
+    || templates.find(t => t.name === TARA_BLACK_FRIDAY_TEMPLATE);
   return template ? store.get(cfgKeyOf(tara, template.id), null) : null;
 }
 const SLIDE_TYPES = {

@@ -262,8 +262,8 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
   `Campaign`. The Black Friday slide deck inherits campaign types from Tara's active slide template and
   the `Campaign Type` column used by Tara, with its own manual overrides taking precedence.
   Cost per Yandex session uses the `Sessions` column.
-  Black Friday slide settings can copy the saved `تارا - بلک فرایدی (کپی)` template from Tara into a new
-  template for the Black Friday report.
+  Black Friday slide settings can copy Tara's `کمپین بلک فرایدی (کپی)` into a new Black Friday template
+  named `تارا - بلک فرایدی (کپی)`.
 - **تکنوپی** `technopay` — `Validation` main, cost per `Lead`; GA4 `Validation` comparison (`compareConversion`).
 - **طلاسی** group `talasea` — web tabs `Talasea - Web`, `Noghresea - Web`, `Meschi - Web` (KYC), and app parts
   (`kind:'cpi'`, Metrix installs × App cost, joined per campaign since 31 Oct, `campaignKey` for two spellings).
