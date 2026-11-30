@@ -1351,6 +1351,35 @@ function yektanetExportSections(){
   })).flatMap(section => section.id === 'tara' ? [section, taraAppSection()] : [section]);
 }
 
+function taraBlackFridaySection(tara){
+  const sheet = 'Yandex - Pivot (Values)';
+  const campaignCol = 'UTM Campaign';
+  return {
+    id: 'tara-black-friday',
+    group: tara.group,
+    groupTitle: tara.groupTitle,
+    title: 'تارا - بلک فرایدی',
+    partTitle: 'تارا - بلک فرایدی',
+    subtitle: sheet,
+    logo: tara.logo,
+    theme: tara.theme,
+    spreadsheetId: '1OJcJVwBH2qBftWC9W1ddVgnPXfRuQdzYjYWbGWPqv5Q',
+    refSheet: sheet,
+    costSheet: sheet,
+    refCampaignCol: campaignCol,
+    costCampaignCol: campaignCol,
+    conversionCol: 'Sessions',
+    conversionLabel: 'سشن یاندکس',
+    cpaLabel: 'هزینه به ازای سشن یاندکس',
+    costExtraCols: [{col: 'Sessions (Yektanet)', label: 'سشن یکتانت'}],
+    impressionsCol: 'Impression',
+    clicksCol: 'Click',
+    hideSegmentAnalysis: true,
+    ownDateFilter: true,
+    defaultRangeDays: 30
+  };
+}
+
 // Tara's app install campaigns: App Metrica installs and Sign Ups against the
 // cost of the same campaigns in the Yektanet export.
 const TARA_APP_PREFIX = 'inapp-cpi';
@@ -1803,13 +1832,14 @@ function addExtras(target, extras){
   Object.entries(extras||{}).forEach(([k,v])=>{ target[k] = (target[k]||0) + v; });
   return target;
 }
-function normalizeCostRows(rows, impressionsCol, clicksCol, diag, extraCols, costCol){
+function normalizeCostRows(rows, impressionsCol, clicksCol, diag, extraCols, costCol, campaignCol = 'Campaign'){
   impressionsCol = impressionsCol || 'Impressions';
   clicksCol = clicksCol || 'Clicks';
   costCol = costCol || 'Cost';   // Talaeen CPA reads "Panel Cost"
   return rows.map(r=>{
     const date = normDate(r['Date']);
-    const campaign = normCampaign(r['Campaign']);
+    const campaignRaw = r[campaignCol];
+    const campaign = normCampaign(campaignRaw);
     const cost = toNumber(r[costCol]);
     const rawCost = String(r[costCol]===undefined||r[costCol]===null ? '' : r[costCol]).trim();
     if(!date || !campaign){
@@ -1820,7 +1850,7 @@ function normalizeCostRows(rows, impressionsCol, clicksCol, diag, extraCols, cos
     }
     // Cell had something in it but we read 0 — an unsupported number format.
     if(diag && rawCost && !/^[0-]*$/.test(latinizeDigits(rawCost).replace(/\D/g,'')||'0') && cost===0) diag.unreadableCost++;
-    return {sourceRow:r, date, campaign, campaignLabel: cellText(r['Campaign']),
+    return {sourceRow:r, date, campaign, campaignLabel: cellText(campaignRaw),
             cost, impressions: toNumber(r[impressionsCol]), clicks: toNumber(r[clicksCol]),
             extras: (extraCols||[]).reduce((acc,col)=>{ acc[col] = toNumber(r[col]); return acc; }, {})};
   }).filter(Boolean);
@@ -5045,7 +5075,7 @@ async function loadProject(project){
         && (!e.from || r.date >= e.from) && (!e.before || r.date < e.before));
     });
     project.rawCost = normalizeCostRows(costRows, project.impressionsCol, project.clicksCol, diag,
-                                        (project.costExtraCols||[]).map(m=>m.col), project.costCol);
+                                        (project.costExtraCols||[]).map(m=>m.col), project.costCol, project.costCampaignCol);
     // The session comparison works off daily totals of each tab as-is, so it
     // keeps the rows the project's campaign filter removes from everything else.
     project.rawCompare = cmp ? normalizeCompareRows(compareRows, cmp.sessionsCol) : [];
@@ -5566,6 +5596,12 @@ const preferences = dashboardSettings({
 });
 async function init(user){
   await loadDashboardPages(PROJECTS,ALL_PROJECTS, ['talasea-app','noghresea-app']);
+  // This report-only section follows Tara's enabled catalogue entry.
+  const tara = PROJECTS.find(p => p.id === 'tara');
+  if(tara && !PROJECTS.some(p => p.id === 'tara-black-friday')){
+    const lastTara = PROJECTS.findLastIndex(p => p.id === tara.id || (tara.group && p.group === tara.group));
+    PROJECTS.splice(lastTara + 1, 0, taraBlackFridaySection(tara));
+  }
   await preferences.load(user);
   if (!PROJECTS.length) { setStatus('live','هیچ صفحهٔ فعالی در شیت تنظیمات نیست.'); return; }
   setStatus('loading','در حال خوندن شیت‌های همه‌ی پروژه‌ها...');
