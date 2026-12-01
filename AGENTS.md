@@ -541,8 +541,6 @@ GitHub sometimes answers a push with a transient `500 Internal Server Error`; ju
 
 - Talaeen CPA (`talaeen-cpa`) not yet verified against the `CPA - Profit` tab with real data.
 - Slide visuals should match Erfan's sample `Report.html` (on his computer) once he shares it.
-- Shared slide store: `STORE_SPREADSHEET_ID` in `api/store.js` needs a sheet Erfan creates and shares with the
-  service account as Editor; until then slides save only in the browser.
 - Tochal Cafe Bazaar `cb-bulk` / `cb-dc` (May–June) have no AppMetrica data: show cost only, or read
   `Tocal - Metrix - Old`? Undecided.
 - Cost-per-KYC column in Arzplus Adgroup/Creative tables — Erfan will say later.
