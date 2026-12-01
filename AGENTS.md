@@ -5,7 +5,9 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 30 Nov 2026.
+Last updated: 1 Dec 2026.
+
+For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
 ---
 
@@ -56,7 +58,7 @@ Yektanet) with **conversions** (installs, KYC, leads, purchases, sessions… fro
 | Repo | `erfanhamedi7-marketer/yektanet-pulse-dashboard` (public) |
 | Live site | `https://yektanet-pulse-dashboard.vercel.app` (Vercel team scope `erfan-s`) |
 | Pages | `/` = `index.html` (main dashboard), `/report.html` (weekly report, PDF/HTML export), `/slides.html` (weekly slide deck for clients) |
-| Stack | Static HTML + vanilla JS (no build step, no framework). Chart.js 4.4.1 from cdnjs. Fonts: Vazirmatn + IBM Plex Mono (Google Fonts). Vercel serverless functions in `api/` (Node, `google-auth-library`). |
+| Stack | Static HTML and vanilla JS. Chart.js 4.4.1 from cdnjs for the dashboard and weekly report, with a bundled copy for slides. Fonts: Vazirmatn and IBM Plex Mono (Google Fonts). Vercel serverless functions in `api/` (Node, `google-auth-library`). |
 | Language / direction | Persian, RTL |
 | Data access | Google Sheets API v4 through a service account (`data-entry-automation@data-entry-506107.iam.gserviceaccount.com`) |
 
@@ -70,7 +72,7 @@ Yektanet) with **conversions** (installs, KYC, leads, purchases, sessions… fro
 | `report.html` | Fork of `index.html` titled "Weekly Report": same sections plus PDF/HTML export, cover page and a notes box. Keep in sync by hand. |
 | `slides.html` | Weekly slide deck (PowerPoint-like, 1280×720 slides), per-client settings, editable text, templates, merged reports, PDF/HTML export. Uses `index.html?core` as its data engine. |
 | `auth.js` | Login form shown before any page starts; exposes `window.dashAuth.ready()`. |
-| `api/sheet-data.js` | `GET /api/sheet-data?spreadsheetId=…&sheet=…[&sheet=…]` → reads sheets (read-only scope). Has the `ALLOWED_SPREADSHEETS` whitelist. |
+| `api/sheet-data.js` | `GET /api/sheet-data?spreadsheetId=…&sheet=…[&sheet=…]` reads allowed workbooks and registered source tabs with a read-only scope. |
 | `api/store.js` | Shared storage for slide-deck settings/edits in a Google Sheet (read/write scope). |
 | `api/_auth.js` | Shared login/session logic (files starting with `_` are not endpoints on Vercel). |
 | `api/login.js`, `api/logout.js`, `api/me.js` | Login endpoints. |
@@ -78,7 +80,10 @@ Yektanet) with **conversions** (installs, KYC, leads, purchases, sessions… fro
 | `docs/dashboard-handoff.md` | Detailed Persian handoff and history (source of the business decisions). |
 | `CLAUDE.md` | Short instructions for Claude (keep the handoff updated, deploy routine). |
 | `.claude/skills/` | `sheet-dashboard` (builds a standalone HTML dashboard from a sheet; its template is an old Sept version) and `impeccable` (UI design audit skill). Not part of the site. |
-| `.vercelignore` | Keeps `docs/`, `CLAUDE.md`, `AGENTS.md`, `.claude/` off the public site. |
+| `dashboard-registry.js`, `lib/dashboard-workbook.js` | Read and validate the shared `Dashboard Pages` catalogue. |
+| `dashboard-settings.js`, `dashboard-settings.css` | Owner settings UI on the dashboard and weekly report. |
+| `excel-export.js`, `lib/exceljs.min.js` | Excel exports for filtered tables and chart data, including the visible chart image. |
+| `.vercelignore` | Keeps `README.md`, `docs/`, `CLAUDE.md`, `AGENTS.md`, `.claude/` off the public site. |
 
 ---
 
@@ -107,9 +112,8 @@ On the main dashboard and the weekly report, `e.hamedi` can open تنظیمات 
   full — refresh"). It also keeps a 2-minute in-memory memo per warm instance and serves the previous copy for
   up to 24h on quota errors. Browser cache: `Cache-Control: private, max-age=120` (no edge cache — it would
   leak data to logged-out users).
-- **Adding a sheet** requires (1) a project object in `ALL_PROJECTS` (`index.html`, and `report.html` if the
-  weekly report should have it), (2) the spreadsheet id in `ALLOWED_SPREADSHEETS`, (3) the sheet shared with the
-  service account email (Erfan does this; you can't check it from code).
+- The sheet API accepts workbooks in `ALLOWED_SPREADSHEETS` and the conversion/cost tabs registered in enabled
+  `Dashboard Pages` rows. All source workbooks need to be shared with the service account.
 
 ### 3.2 Login (since 26 Oct)
 - All three pages load `/auth.js` first; the page stays hidden until `/api/me` confirms a session.
@@ -118,7 +122,8 @@ On the main dashboard and the weekly report, `e.hamedi` can open تنظیمات 
   `AUTH_SECRET` (or a key derived from `GOOGLE_PRIVATE_KEY`).
 - Data is locked server-side (`/api/sheet-data` returns 401 without a session). The HTML/JS itself is still
   publicly readable.
-- Other env vars: `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, optional `STORE_SPREADSHEET_ID`.
+- Other env vars: `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, and `STORE_SPREADSHEET_ID` for the
+  shared page catalogue, owner preferences and slide sync.
 - **Never type or store real passwords** in code, tests or docs.
 
 ### 3.3 Projects, tabs and sections
@@ -180,7 +185,7 @@ On the main dashboard and the weekly report, `e.hamedi` can open تنظیمات 
 | Option | Meaning |
 |---|---|
 | `id`, `title`, `tabTitle`, `group`, `groupTitle`, `partTitle`, `subtitle` | Identity and tab placement |
-| `spreadsheetId` | Sheet id (must be in `ALLOWED_SPREADSHEETS`) |
+| `spreadsheetId` | Workbook ID, authorized by the static allowlist or the configured conversion/cost tabs in `Dashboard Pages` |
 | `refSheet` | Conversion tab name, or array of `{sheet, conversionCol, keep, from, before}` (`from`/`before` = YYYYMMDD stretch for that tab) |
 | `refCampaignCol` | Campaign column of the reference tab (default `Campaign`; Agah `Ad Term`) |
 | `costSheet`, `costCol`, `costLabel` | Cost tab, cost column (default `Cost`), display label |
@@ -396,7 +401,7 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
 - `slides:pending` remembers keys not yet confirmed; they win over the server copy on the next load (a reload
   within 2.5 s, or the keepalive send on unload failing for bodies > 64 KB, used to lose changes).
 - `slides:synced`: a prefix synced once; afterwards a key missing on the server is treated as deleted.
-- `api/store.js` writes to the first tab of `STORE_SPREADSHEET_ID` (one row per key: key, time, user, JSON in
+- `api/store.js` writes to the tab named `Sheet1` in `STORE_SPREADSHEET_ID` (one row per key: key, time, user, JSON in
   45,000-char pieces in D…Z). Without the id it answers 503 `no_store` and the page works locally only
   (status pill: «ذخیره‌ی مشترک هنوز وصل نشده»).
 
@@ -444,17 +449,24 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
 
 ## 9. Testing and deploying
 
+Use the [local setup in README.md](README.md#اجرای-محلی) to exercise the real API handlers with Vercel CLI.
+Use a Development settings workbook when testing writes.
+
 ### 9.1 Local test with real data (no production login needed)
-The live API needs a session, so test locally with a tiny server that serves the repo and answers `/api/me`
-and `/api/sheet-data` from the real sheet through the service account (`service_account.json` lives outside the
-repo, in Erfan's `Documents\Process-Automation` folder — never commit it). Keep this script **outside** the repo:
+For a calculation test with one workbook, serve the repo and stub the authenticated endpoints. Install
+`gspread` in your Python environment and keep the service account key and test script outside the repo.
+From the repo root, run `node scripts/export-dashboard-config.js` and save its UTF-8 output outside the
+repo as `dashboard-pages.json`. This is a catalogue generated from built-in projects. For a page configured
+only in Sheets, use the actual `Dashboard Pages` data rows in the same `{"pages":[...]}` format.
 
 ```python
 # serve_test.py — run: python -X utf8 serve_test.py, then open http://127.0.0.1:8765/
 import http.server, json, urllib.parse, gspread
+from pathlib import Path
 ROOT = r"PATH\TO\yektanet-pulse-dashboard"
 REAL = "<spreadsheetId to test>"        # other sheets come back empty
 gc = gspread.service_account(filename=r"PATH\TO\service_account.json")
+catalogue = json.loads(Path(r"PATH\TO\dashboard-pages.json").read_text(encoding="utf-8-sig"))
 book, cache = gc.open_by_key(REAL), {}
 def compact(v):
     if not v: return {"headers": [], "rows": []}
@@ -463,7 +475,7 @@ def compact(v):
 def tab(sid, name):
     if sid != REAL: return {"headers": [], "rows": []}
     if name not in cache:
-        cache[name] = compact(book.worksheet(name).get("A:Z", value_render_option="UNFORMATTED_VALUE"))
+        cache[name] = compact(book.worksheet(name).get_all_values(value_render_option="UNFORMATTED_VALUE"))
     return cache[name]
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(s, *a, **k): super().__init__(*a, directory=ROOT, **k)
@@ -474,6 +486,9 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_GET(s):
         u = urllib.parse.urlparse(s.path)
         if u.path == "/api/me": return s.send_json({"user": "test"})
+        if u.path == "/api/store":
+            q = urllib.parse.parse_qs(u.query)
+            return s.send_json(catalogue if q.get("dashboard") == ["1"] else {"items": {}})
         if u.path == "/api/sheet-data":
             q = urllib.parse.parse_qs(u.query); sid = q.get("spreadsheetId", [""])[0]; n = q.get("sheet", [])
             return s.send_json(tab(sid, n[0]) if len(n) == 1 else {"sheets": {x: tab(sid, x) for x in n}})
@@ -493,10 +508,11 @@ Checklist:
 ### 9.1b Headless test harness (cloud / no Google access)
 Used for every slides change so far (keep it outside the repo):
 - Serve the repo with `python3 -m http.server 8765`; drive it with Playwright (Chromium).
-- Route `**/cdnjs.cloudflare.com/**` to a local `chart.umd.js` (`npm pack chart.js@4.4.1`), abort Google Fonts,
+- Route the Chart.js CDN URL to the bundled `lib/chartjs/chart.umd.min.js`, abort Google Fonts,
   answer `**/api/me` with `{user:'test'}` and `**/api/sheet-data*` from a `mock.json` keyed
   `spreadsheetId||sheet` → `{headers, rows}` (built from an xlsx export of the real sheet with openpyxl).
-- Answer `**/api/store*` with 503 `{code:'no_store'}`, or with an in-memory Map to test cross-browser sync
+- For `GET /api/store?dashboard=1`, return the catalogue fixture above. Answer other store requests
+  with 503 `{code:'no_store'}`, or with an in-memory Map to test cross-browser sync
   (two browser contexts = two browsers).
 - Pin the clock (`context.clock.setFixedTime(...)`) to a day your mock data covers: presets like «هفته قبل» move
   with the calendar.
@@ -537,10 +553,10 @@ GitHub sometimes answers a push with a transient `500 Internal Server Error`; ju
 
 ## 11. Recipes
 
-- **New client / section:** add the project object to `ALL_PROJECTS` (or to a generator such as
-  `yektanetExportSections`) in `index.html`, and in `report.html` if the weekly report should have it; add the
-  sheet id to `ALLOWED_SPREADSHEETS` in `api/sheet-data.js`; ask Erfan to share the sheet with the service
-  account; add a logo file and `BRANDS` entry if needed. It appears in the slides automatically.
+- **New client / section:** add an enabled row to `Dashboard Pages` for the dashboard and weekly report.
+  Add a built-in project in `index.html` for slides and update the static workbook allowlist where needed.
+  For custom dashboard/weekly rules, update the built-in project definitions in both engines.
+  Share the source workbook with the service account and add a logo and `BRANDS` entry if needed.
 - **New business rule** (filter, conversion, column): change the project object in both `index.html` and
   `report.html`; verify with Python; update `docs/dashboard-handoff.md` section 3 for that client.
 - **New metric in slides:** if it is a sheet column, it is already offered under «ستون‌های دیگه‌ی شیت»; a derived

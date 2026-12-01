@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '../index.html'),'utf8');
 const code = html.slice(html.indexOf('const BRAND_INK'),html.indexOf('const PROJECTS ='));
-const projects = vm.runInNewContext(code + ';ALL_PROJECTS');
+const projects = vm.runInNewContext(code + ';ALL_PROJECTS', {CORE_MODE:false});
 const pages = [['page_id','enabled','title','group_id','group_title','section_title','spreadsheet_id','conversion_tab','cost_tab','conversion_column','conversion_label']];
 for (const p of projects) {
   const simple = ['refSheet','costSheet','conversionCol','conversionLabel'].filter(k=>typeof p[k]==='string');
