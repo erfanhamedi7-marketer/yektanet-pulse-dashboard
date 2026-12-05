@@ -2,7 +2,7 @@
 function dashboardSettings(api) {
   const prefix = 'preferences|' + api.page + '|';
   const presets = {All:null, Yesterday:'yesterday', Week:'week', LastWeek:'lastweek', 7:7, 30:30};
-  const captions = {All:'کل بازه', Yesterday:'دیروز', Week:'از شنبه', LastWeek:'هفته قبل', 7:'۷ روز اخیر', 30:'۳۰ روز اخیر'};
+  const captions = {All:'کل بازه', Yesterday:'دیروز', Week:'از شنبه', LastWeek:'هفته قبل', 7:'۷ روز اخیر', 30:'۳۰ روز اخیر', Custom:'بازهٔ دستی'};
   const configs = new Map();
   let owner = false, storageError = '';
   const config = p => configs.get(p.id) || {};
@@ -75,42 +75,67 @@ function dashboardSettings(api) {
     if(op==='-') return a-b;
     return a;
   }
-  function cards(p,cards,dates,joined){
-    p.settingsCards = cards.map(c=>[c.metric?.id || c.label,c.label,!!c.metric]);
-    const cfg = config(p);
-    const hidden = new Set(cfg.hiddenCards || []);
-    const visible = cards.filter(c=>!hidden.has(c.metric?.id || c.label));
-    const defs = cfg.metrics || [], columns = cfg.columns || [];
-    if(defs.length || columns.length){
-      const keys = new Set([...defs.flatMap(m=>[m.left,m.right].filter(Boolean)),...columns]);
-      const sources = filteredSources(p,joined,new Set([...keys].map(k=>JSON.parse(k)[0])));
-      const sums = new Map();
-      function sum(key){
-        if(sums.has(key)) return sums.get(key);
-        const [sheet,col] = JSON.parse(key);
-        let total = null;
-        const days = new Map();
-        for(const row of sources.get(sheet) || []){
-          const raw = row.sourceRow[col];
-          if(typeof raw !== 'number' && !/^\s*[(+−–—-]?[\d۰-۹٠-٩][\d۰-۹٠-٩,.٫٬،\s'eE+−–—-]*[)-]?\s*(?:IRT|IRR|تومان|ریال|%)?\s*$/i.test(String(raw ?? ''))) continue;
-          const n = api.toNumber(raw)*(row.sourceWeight ?? 1);
-          total = (total ?? 0)+n;
-          if(row.date) days.set(row.date,(days.get(row.date)||0)+n);
+  function parameters(p){
+    const cfg=config(p);
+    return [...(cfg.metrics || []), ...(cfg.columns || []).map(key=>({
+      id:key, name:catalog(p).get(key) || JSON.parse(key).join(' · '), left:key, source:true
+    }))];
+  }
+  // Aggregate each operand before applying the formula, within the same row group.
+  function aggregate(sources, defs, group){
+    const data=new Map();
+    const keys=new Set(defs.flatMap(m=>m.op ? [m.left,m.right] : [m.left]));
+    for(const key of keys){
+      const [sheet,col]=JSON.parse(key), buckets=new Map();
+      data.set(key,buckets);
+      for(const row of sources.get(sheet) || []){
+        const raw=row.sourceRow[col], groups=group(row);
+        if(raw==null || String(raw).trim()==='') continue;
+        const numeric = typeof raw === 'number' || /^\s*[(+−–—-]?[\d۰-۹٠-٩][\d۰-۹٠-٩,.٫٬،\s'eE+−–—-]*[)-]?\s*(?:IRT|IRR|تومان|ریال|%)?\s*$/i.test(String(raw ?? ''));
+        for(const id of groups){
+          if(!buckets.has(id)) buckets.set(id,{sum:null,text:new Set()});
+          const bucket=buckets.get(id);
+          if(numeric) bucket.sum=(bucket.sum ?? 0)+api.toNumber(raw)*(row.sourceWeight ?? 1);
+          else bucket.text.add(String(raw));
         }
-        const value = {total,days};
-        sums.set(key,value);
-        return value;
       }
+    }
+    return (m,id)=>{
+      const left=data.get(m.left)?.get(id);
+      if(m.source && left?.text.size) return [...left.text].join('، ');
+      return operation(left?.sum,data.get(m.right)?.get(id)?.sum,m.op);
+    };
+  }
+  const format=value=>value==null?'—':typeof value==='number'?api.fmtNum(value,2):value;
+  function cards(p,cards,dates,joined){
+    p.settingsCards=cards.map(c=>[c.metric?.id || c.label,c.label,!!c.metric]);
+    const cfg=config(p), hidden=new Set(cfg.hiddenCards || []);
+    const visible=cards.filter(c=>!hidden.has(c.metric?.id || c.label));
+    const columns=cfg.columns || [];
+    const defs=parameters(p).filter(m=>m.source ? cfg.sourceCards?.includes(m.id) : !hidden.has(m.id));
+    if(defs.length || columns.length){
+      const keys=[...columns,...defs.flatMap(m=>[m.left,m.right].filter(Boolean))];
+      const sources=filteredSources(p,joined,new Set(keys.map(k=>JSON.parse(k)[0])));
+      const read=aggregate(sources,defs,r=>r.date?[null,r.date]:[null]);
       for(const m of defs){
-        const left = sum(m.left), right = m.op ? sum(m.right) : {};
-        const value = operation(left.total,right.total,m.op);
-        const series = dates.map(d=>operation(left.days.get(d),right.days?.get(d),m.op));
-        visible.push({label:api.escapeHtml(m.name), value:value==null?'—':api.fmtNum(value,2),series,
-          metric:series.some(v=>v!=null)?{id:m.id,label:m.name,data:series}:null});
+        const series=dates.map(d=>{const n=read(m,d); return typeof n==='number'?n:null;});
+        visible.push({label:api.escapeHtml(m.name),value:api.escapeHtml(String(format(read(m,null)))),series,
+          metric:series.some(v=>v!=null)?{id:m.source?"source-"+encodeURIComponent(m.id):m.id,label:m.name,data:series}:null});
       }
       drawSources(p,columns,sources);
     }else section(p).querySelector('.settings-source')?.remove();
     cards.splice(0,cards.length,...visible);
+  }
+  function campaignColumns(p,joined,keys){
+    const defs=parameters(p).filter(m=>config(p).tableParams?.includes(m.id));
+    const wanted=new Set(defs.flatMap(m=>[m.left,m.right].filter(Boolean)).map(k=>JSON.parse(k)[0]));
+    const included=new Set(keys);
+    const sources=defs.length ? filteredSources(p,joined,wanted) : new Map();
+    const read=aggregate(sources,defs,r=>included.has(r.campaign)?[r.campaign,null]:[]);
+    return {
+      head:defs.map(m=>'<th data-parameter>'+api.escapeHtml(m.name)+'</th>').join(''),
+      cells:key=>defs.map(m=>'<td>'+api.escapeHtml(String(format(read(m,key))))+'</td>').join('')
+    };
   }
   function drawSources(p,columns,sources){
     section(p).querySelector('.settings-source')?.remove();
@@ -143,9 +168,6 @@ function dashboardSettings(api) {
       const kept=keys.filter(k=>available.has(k));
       state[slot.stateKey]=kept.length ? new Set(kept) : 'ALL';
     }
-    for(const dim of ['adgroup','creative']){
-      if(cfg.filters?.[dim]?.length) api.segSel(p)[dim]=new Set(cfg.filters[dim]);
-    }
     if(Array.isArray(cfg.chart)) state.chartPicks=cfg.chart.slice();
     if(!owner) return;
     const button=el('button','⚙︎'); button.className='preset-btn settings-open';
@@ -155,6 +177,14 @@ function dashboardSettings(api) {
   }
   function applyDate(p){
     const preset=config(p).preset || String(p.defaultRangeDays || 30);
+    const range=config(p).range;
+    if(preset==='Custom' && range?.from && range?.to){
+      section(p).querySelectorAll('.preset-btn.active').forEach(b=>b.classList.remove('active'));
+      document.getElementById('ownFrom-'+p.id).value=range.from;
+      document.getElementById('ownTo-'+p.id).value=range.to;
+      api.applyOwnDateFilter(p);
+      return;
+    }
     api.setOwnPreset(p,presets[preset],document.getElementById('ownPreset'+preset+'-'+p.id));
   }
   function layoutItems(p){
@@ -167,6 +197,7 @@ function dashboardSettings(api) {
       for(const table of card.querySelectorAll('table')){
         const columns=Array.from(table.tHead?.rows[0]?.cells || []);
         columns.forEach((th,i)=>{
+          if(th.hasAttribute("data-parameter")) return;
           const label=th.textContent.trim();
           const id=table.closest('[id]')?.id || key;
           items.push({key:'column|'+id+'|'+label,label:title+' · '+label,
@@ -214,6 +245,7 @@ function dashboardSettings(api) {
       const box=el('details'), heading=el('summary',title); box.append(heading); form.append(box); return box;
     }
     function labeled(parent,text,node){
+      node.setAttribute('aria-label',text);
       const label=el('label'); label.append(el('span',text),node); parent.append(label); return node;
     }
     function select(options,value){
@@ -235,22 +267,27 @@ function dashboardSettings(api) {
     const filters=group('فیلترهای پیش‌فرض'); filters.open=true;
     const preset=labeled(filters,'بازه‌ی زمانی',select(Object.entries(captions),cfg.preset || String(p.defaultRangeDays || 30)));
     const slots=api.filterSlots(p).map(slot=>[slot.stateKey,slot.unit,slot.universe().map(o=>[o.key,o.label || o.key])]);
-    if(p.rawRef?.length && !p.hideSegmentAnalysis){
-      for(const dim of ['adgroup','creative']){
-        const values=new Set(p.rawRef.map(r=>r[dim]).filter(Boolean));
-        if(values.size) slots.push([dim,dim,[...values].sort().map(v=>[v,v])]);
+    const dateInput=(label,value)=>{
+      const input=el('input'); input.type='date'; input.value=value || '';
+      return labeled(filters,label,input);
+    };
+    const from=dateInput('از تاریخ',cfg.range?.from || document.getElementById('ownFrom-'+p.id)?.value);
+    const to=dateInput('تا تاریخ',cfg.range?.to || document.getElementById('ownTo-'+p.id)?.value);
+    preset.onchange=()=>{
+      for(const input of [from,to]){
+        input.parentElement.hidden=input.disabled=preset.value!=='Custom';
+        input.required=!input.disabled;
       }
-    }
+    };
+    preset.onchange();
     const picks=new Map();
     for(const [key,label,options] of slots){
       const defaults=cfg.filters?.[key] ?? (key==='campaigns' ? (p.defaultCampaigns||[]).map(api.normCampaign) : []);
-      const sel=select(options); sel.multiple=true;
-      for(const o of sel.options) o.selected=defaults.includes(o.value);
-      labeled(filters,label+' (بدون انتخاب = همه)',sel);
-      const all=el('button','همه'); all.type='button';
-      all.onclick=()=>{ for(const o of sel.options) o.selected=false; };
-      filters.append(all);
-      picks.set(key,sel);
+      const box=el('details'); box.append(el('summary',label+' (بدون انتخاب = همه)')); filters.append(box);
+      const all=el('button','همهٔ کمپین‌ها'); all.type='button'; box.append(all);
+      const inputs=checks(box,options,id=>defaults.includes(id));
+      all.onclick=()=>inputs.forEach(input=>input.checked=false);
+      picks.set(key,inputs);
     }
     const kpis=group('کارت‌های شاخص');
     const visible=checks(kpis,(p.settingsCards||[]).map(([k,v])=>[k,v]),id=>!cfg.hiddenCards?.includes(id));
@@ -265,6 +302,19 @@ function dashboardSettings(api) {
     const charts=group('سری‌های پیش‌فرض نمودار');
     const chartOptions=(p.settingsCards||[]).filter(c=>c[2]).map(([id,label])=>[id,label]);
     const chart=checks(charts,chartOptions,id=>(cfg.chart || p._chart?.defaults || []).includes(id));
+    const tableParams=new Map(), sourceCards=new Map();
+    function destination(box,map,id,label,checked){
+      const input=el('input'); input.type='checkbox'; input.checked=checked;
+      labeled(box,label,input); map.set(id,input); return input;
+    }
+    const tableBox=el('fieldset'); tableBox.append(el('legend','ستون‌های جدول کمپین‌ها')); parts.append(tableBox);
+    for(const [id,input] of fields){
+      const label=catalog(p).get(id);
+      const card=destination(kpis,sourceCards,id,label,!!cfg.sourceCards?.includes(id));
+      const table=destination(tableBox,tableParams,id,label,!!cfg.tableParams?.includes(id));
+      input.onchange=()=>{ for(const dest of [card,table]) dest.parentElement.hidden=dest.disabled=!input.checked; };
+      input.onchange();
+    }
     function metricRow(m){
       const row=el('fieldset'), name=el('input'); name.required=true; name.maxLength=96; name.value=m?.name||'';
       labeled(row,'نام شاخص',name);
@@ -273,11 +323,25 @@ function dashboardSettings(api) {
       const right=labeled(row,'ستون دوم',select(fieldOptions,m?.right));
       op.onchange=()=>right.parentElement.hidden=!op.value; op.onchange();
       const id=m?.id || 'custom-'+crypto.randomUUID();
+      const card=destination(kpis,visible,id,m?.name || 'شاخص جدید',!cfg.hiddenCards?.includes(id));
+      const table=destination(tableBox,tableParams,id,m?.name || 'شاخص جدید',!!cfg.tableParams?.includes(id));
       const plot=el('input'); plot.type='checkbox'; plot.checked=cfg.chart?.includes(id) || false;
       labeled(charts,name.value || 'شاخص جدید',plot); chart.set(id,plot);
-      name.oninput=()=>plot.parentNode.firstChild.textContent=name.value || 'شاخص جدید';
+      name.oninput=()=>{
+        const label=name.value || 'شاخص جدید';
+        for(const dest of [plot,card,table]){
+          dest.parentNode.firstChild.textContent=label;
+          dest.setAttribute('aria-label',label);
+        }
+      };
       const remove=el('button','حذف شاخص'); remove.type='button';
-      remove.onclick=()=>{ row.remove(); plot.parentNode.remove(); chart.delete(id); };
+      remove.onclick=()=>{
+        row.remove();
+        for(const dest of [plot,card,table]) dest.parentNode.remove();
+        chart.delete(id);
+        visible.delete(id);
+        tableParams.delete(id);
+      };
       row.append(remove); metrics.append(row);
       entries.push({row,name,left,op,right,id});
     }
@@ -300,10 +364,6 @@ function dashboardSettings(api) {
           const kept=keys.filter(k=>available.has(k));
           state[slot.stateKey]=kept.length ? new Set(kept) : 'ALL';
         }
-        for(const dim of ['creative','adgroup']){
-          const keys=value?.filters?.[dim]||[];
-          api.segSel(p)[dim]=keys.length ? new Set(keys) : 'ALL';
-        }
         if(Array.isArray(value?.chart)) state.chartPicks=value.chart.slice();
         if(p.ownDateFilter) applyDate(p); else api.updateSection(p);
         dialog.close();
@@ -313,18 +373,22 @@ function dashboardSettings(api) {
     reset.onclick=()=>{if(confirm('تنظیمات همین بخش به حالت اولیه برگردد؟')) persist(null);};
     form.onsubmit=e=>{
       e.preventDefault();
+      if(preset.value==='Custom' && from.value>to.value){msg.textContent='تاریخ پایان باید بعد از تاریخ شروع یا برابر آن باشد.';return;}
       const chartIds=chosen(chart).filter(id=>!visible.has(id)||visible.get(id).checked);
       if(chartIds.length>4){msg.textContent='حداکثر چهار سری نمودار را انتخاب کنید.';return;}
       const formulas=entries.filter(r=>r.row.isConnected).map(r=>({
         id:r.id,name:r.name.value.trim(),left:r.left.value,op:r.op.value,right:r.op.value?r.right.value:null
       }));
       if(formulas.some(m=>!m.name)){msg.textContent='نام شاخص را وارد کنید.';return;}
-      persist({preset:preset.value,filters:Object.fromEntries([...picks].map(([k,s])=>[k,[...s.selectedOptions].map(o=>o.value)])),
+      persist({preset:preset.value,range:preset.value==='Custom'?{from:from.value,to:to.value}:null,
+        filters:Object.fromEntries([...picks].map(([k,inputs])=>[k,chosen(inputs)])),
+        sourceCards:chosen(sourceCards).filter(k=>fields.get(k).checked),
+        tableParams:chosen(tableParams).filter(k=>!fields.has(k)||fields.get(k).checked),
         hiddenCards:chosen(visible,false),hiddenLayout:[...(cfg.hiddenLayout||[]).filter(k=>!layoutChecks.has(k)),...chosen(layoutChecks,false)],
         metrics:formulas,columns:chosen(fields),chart:chartIds});
     };
     submit.disabled=reset.disabled=!!storageError;
     dialog.showModal();
   }
-  return {load,initialize,applyDate,layout,cards};
+  return {load,initialize,applyDate,layout,cards,campaignColumns};
 }

@@ -99,7 +99,7 @@ the workbook. Additional source workbooks must be shared with the service accoun
 
 On the main dashboard and the weekly report, `e.hamedi` can open تنظیمات in each section. Every signed-in viewer receives the saved defaults. Weekly defaults use `preferences|weekly|<id>`. The server checks the signed session for every settings write. Storage requires the Vercel `STORE_SPREADSHEET_ID` sheet shared with the service account as Editor.
 
-`dashboard-settings.js` handles campaign and date defaults, KPI and chart selection, section/table visibility, source-column tables, and derived metrics. Each operand is the sum of a source column under the section's data rules. Division by zero displays a dash. Budgeting rows have no date, so their totals cover the campaign lifetime. Dimension and session-comparison sheets retain their independent scopes.
+`dashboard-settings.js` handles campaign and date defaults, KPI and chart selection, section/table visibility, source-column tables, and derived metrics. The owner can save a fixed ISO date range and tick multiple campaigns. Selected source columns and formulas can appear independently in KPI cards and campaign table columns. Table formulas aggregate their operands within each campaign and again across the total row. Each operand is the sum of a source column under the section's data rules. Division by zero displays a dash. Budgeting rows have no date, so their totals cover the campaign lifetime. Dimension and session-comparison sheets retain their independent scopes.
 
 ### 3.1 Reading sheets
 - Browser calls `/api/sheet-data`. One request can carry several tabs of the same spreadsheet

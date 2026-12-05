@@ -3530,6 +3530,7 @@ function renderCampaignCpaTable(project, joined, elId){
   const unmatchedTag = r => !project.unmatchedGroups ? ''
     : !r.hasRef ? ` <span class="badge neutral">فقط هزینه، بدون ${escapeHtml(refSource)}</span>`
     : !r.hasCost ? ` <span class="badge neutral">فقط ${escapeHtml(refSource)}، بدون هزینه</span>` : '';
+  const custom = preferences.campaignColumns(project, joined, t.rows.map(r=>r.key));
   const renderRows = rows => rows.map(r=>{
     const cpaCell = r.cpa!==null
       ? `<td>${fmtNum(r.cpa)}</td>`
@@ -3567,7 +3568,7 @@ function renderCampaignCpaTable(project, joined, elId){
           const billed = r.conversion * project.dealPrice, profit = billed - r.cost;
           return `<td>${fmtNum(billed)}</td><td class="${profit < 0 ? 'neg' : 'pos'}">${fmtSigned(profit)}</td>`;
         })() : ''}
-        <td class="muted">${fmtNum(r.activeDays)}</td>
+        <td class="muted">${fmtNum(r.activeDays)}</td>${custom.cells(r.key)}
       </tr>`;
   }).join('');
   const body = renderRows(shown);
@@ -3612,7 +3613,7 @@ function renderCampaignCpaTable(project, joined, elId){
               const billed = tConv * project.dealPrice, profit = billed - tCost;
               return `<td>${fmtNum(billed)}</td><td class="${profit < 0 ? 'neg' : 'pos'}">${fmtSigned(profit)}</td>`;
             })() : ''}
-            <td class="muted">${fmtNum(t.dayCount)} روز</td>
+            <td class="muted">${fmtNum(t.dayCount)} روز</td>${custom.cells(null)}
           </tr>
         </tfoot>`;
 
@@ -3628,7 +3629,7 @@ function renderCampaignCpaTable(project, joined, elId){
             ${t.cmp ? `<th>${escapeHtml(t.cmp.col)} (${escapeHtml(t.cmp.source)})</th><th>اختلاف ${escapeHtml(t.cmp.source)} با ${escapeHtml(t.cmp.ownSource)}</th>` : ''}
             ${t.extras.map(m=>`<th>${escapeHtml(m.name)}</th>${m.noRate ? '' : `<th>نرخ ${escapeHtml(m.name)}</th>`}<th>هزینه به ازای ${escapeHtml(m.name)} (تومان)</th>`).join('')}
             ${project.dealPrice ? `<th>Cost (${escapeHtml(label)} × ${fmtNum(project.dealPrice)})</th><th>سود (تومان)</th>` : ''}
-            <th>روز فعال</th>
+            <th>روز فعال</th>${custom.head}
           </tr>
         </thead>
         <tbody>${body}</tbody>${foot}
@@ -3900,6 +3901,7 @@ function updateBudgetSection(project){
   });
 
   // Per-campaign table
+  const custom = preferences.campaignColumns(project, null, rows.map(r=>r.campaign));
   const money = (v, cls) => `<td class="${cls||''}">${fmtNum(v)}</td>`;
   const body = rows.map(r=>{
     const over = r.totalBudget>0 && r.spent > r.totalBudget;
@@ -3912,7 +3914,7 @@ function updateBudgetSection(project){
         ${money(r.remaining, r.remaining<=0?'muted':'')}
         ${money(r.spentPanel)}
         ${money(r.profit, r.profit>=0?'pos':'neg')}
-        <td class="muted">${over ? 'از بودجه رد شده' : '—'}</td>
+        <td class="muted">${over ? 'از بودجه رد شده' : '—'}</td>${custom.cells(r.campaign)}
       </tr>`;
   }).join('');
   document.getElementById(`budgetTable-${project.id}`).innerHTML = rows.length ? `
@@ -3921,7 +3923,7 @@ function updateBudgetSection(project){
         <thead>
           <tr>
             <th>کمپین</th><th>Campaign Name</th><th>بودجه کل</th><th>خرج‌شده (اعلامی)</th>
-            <th>باقی‌مانده</th><th>خرج واقعی (پنل)</th><th>سود</th><th>وضعیت</th>
+            <th>باقی‌مانده</th><th>خرج واقعی (پنل)</th><th>سود</th><th>وضعیت</th>${custom.head}
           </tr>
         </thead>
         <tbody>${body}</tbody>
@@ -3929,7 +3931,7 @@ function updateBudgetSection(project){
           <tr>
             <td class="campaign">مجموع</td><td class="muted">${fmtNum(rows.length)} کمپین</td>
             ${money(totals.totalBudget)}${money(totals.spent)}${money(totals.remaining)}${money(totals.spentPanel)}
-            ${money(totals.profit, totals.profit>=0?'pos':'neg')}<td class="muted">—</td>
+            ${money(totals.profit, totals.profit>=0?'pos':'neg')}<td class="muted">—</td>${custom.cells(null)}
           </tr>
         </tfoot>
       </table>
@@ -5561,7 +5563,7 @@ function switchTab(tabId){
 }
 
 const preferences = dashboardSettings({
-  page: 'weekly', filterSlots, projectState, setOwnPreset, segSel, sectionRange, applySegFilter,
+  page: 'weekly', filterSlots, projectState, setOwnPreset, applyOwnDateFilter, segSel, sectionRange, applySegFilter,
   campaignFilter, budgetNameFilter, budgetCampaignFilter, toNumber, fmtNum, escapeHtml,
   updateSection, normCampaign
 });
