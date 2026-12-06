@@ -24,7 +24,7 @@ For a fresh clone, see [README.md](README.md) for setup, access, and which repor
    reuses its engine, so it picks up `index.html` changes automatically.
 4. **Never count today.** Rows dated today or later are dropped on load; the newest day is yesterday.
 5. **Totals are combined rates, never averages of row rates.** CPA = total cost ÷ total conversions.
-6. **Use the light theme by default.** The opt-in Tara Black Friday slide template uses the dark palette of its supplied reference.
+6. **Use the light theme by default.** The opt-in Tara Black Friday slide template uses a dark layout tinted by the report brand or its selected palette. Its standalone HTML viewer embeds tara-viewer.css for responsive layout and entry animations.
 7. **The UI is Persian (RTL).** Wrap signed numbers / mixed Latin–Persian numbers in `<bdi dir="ltr">`
    (`fmtSigned`). Never render Persian text in the mono font.
 8. **Test with real numbers before deploying.** Compute the expected totals independently (Python on the
