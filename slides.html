@@ -527,6 +527,9 @@
   .tara .kpi-l,.tara .kpi-u,.tara .ct-d,.tara .an-body,.tara .s-note{color:#d4cbdc}
   .tara-icon{display:inline-grid;width:42px;height:42px;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--bright);border:1px solid var(--line);border-radius:14px}
   .tara-icon svg{width:24px;height:24px}
+  .slide:not(.tara) .kpi-icon{background:var(--soft);border-color:transparent}
+  .tiny .kpi-icon{width:30px;height:30px;border-radius:9px}
+  .tiny .kpi-icon svg{width:19px;height:19px}
   .tara .s-table th,.tara .s-table tr.tot td{background:var(--panel);color:var(--bright)}
   .tara .s-table td{border-color:#ffffff1f;color:#faf7ff}
   .tara .s-table tr:nth-child(even):not(.tot){background:#ffffff05}
@@ -618,12 +621,61 @@ const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s)
   .replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-const TARA_ICONS = ['<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18m-6 5h3"/></svg>',
-'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
-'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 13 10-6 1-3 6z"/></svg>',
-'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m5 19 14-14"/><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="17" r="2.5"/></svg>',
-'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M7 15h3l2-3 2 5 2-2h2"/></svg>',
-'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>'];
+const METRIC_SYMBOLS = {
+  wallet:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18m-6 5h3"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  cursor:'<path d="m6 3 13 10-6 1-3 6z"/><path d="M16 5l2-2m0 5h3"/>',
+  percent:'<path d="m5 19 14-14"/><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="17" r="2.5"/>',
+  browser:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M7 15h3l2-3 2 5 2-2h2"/>',
+  flow:'<circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v4h12v4m-3-7 3 3-3 3"/>',
+  download:'<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  identity:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5 16v-1a3 3 0 0 1 6 0v1m3-3 2 2 3-4"/>',
+  signup:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 11-3m4-4v8m-4-4h8"/>',
+  lead:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h3"/>',
+  cart:'<path d="M2 4h3l3 11h10l3-7H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>',
+  deposit:'<path d="M3 13v7h18v-7m-9-10v12m-4-4 4 4 4-4"/>',
+  card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  video:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>',
+  people:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m5 9v-2a6 6 0 0 0-3-5"/>',
+  time:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+  share:'<path d="M11 3a9 9 0 1 0 10 10H11zM15 3v6h6a8 8 0 0 0-6-6z"/>',
+  calculator:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 5h1m6 0h1m-8 4h1m6 0h1"/>',
+  bars:'<path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6m4 6V5"/>',
+  coin:'<circle cx="18" cy="18" r="5"/><path d="M18 15v6m1.5-4.5h-2a.75.75 0 0 0 0 1.5h1a.75.75 0 0 1 0 1.5h-2"/>'
+};
+const CORE_METRIC_SYMBOLS = {
+  cost:'wallet', impressions:'eye', clicks:'cursor', ctr:'percent', sessions:'browser',
+  cps:'browser', stc:'flow', installs:'download', cpi:'download', costShare:'share'
+};
+const SOURCE_METRIC_SYMBOLS = [
+  ['percent', /\b(?:rate|ctr|stc|cvr|ratio|percent)\b|درصد|نرخ|%|٪/i],
+  ['identity', /\b(?:kyc|verif\w*|validat\w*|otp|v2 national)\b|احراز|تایید|تأیید/iu],
+  ['signup', /\b(?:sign ?up|regist\w*|open account|add child)\b|ثبت[‌ ]?نام|افتتاح حساب|افزودن فرزند/iu],
+  ['card', /\bcard (?:order|request)\b|سفارش کارت|درخواست کارت/iu],
+  ['cart', /\b(?:purchase\w*|order\w*|sale\w*|checkout)\b|خرید|فروش|سفارش/iu],
+  ['deposit', /\b(?:deposit\w*|top up|recharge)\b|واریز|شارژ/iu],
+  ['lead', /\b(?:lead\w*|form\w*)\b|فرم|لید/iu],
+  ['download', /\b(?:install\w*|download\w*)\b|نصب|دانلود/iu],
+  ['cursor', /\bclick\w*\b|کلیک/iu],
+  ['eye', /\bimpression\w*\b|نمایش/iu],
+  ['time', /\b(?:duration|time)\b|مدت|زمان/iu],
+  ['browser', /\b(?:session\w*|visit\w*|page ?view\w*)\b|سشن|بازدید/iu],
+  ['video', /\b(?:video|play\w*)\b|وید[یئ]و/iu],
+  ['people', /\b(?:user\w*|reach|audience)\b|کاربر|دسترسی/iu],
+  ['wallet', /\b(?:cost|budget|spend|profit|revenue|cpm|cpc)\b|هزینه|بودجه|درآمد|سود/iu],
+  ['target', /\b(?:event\w*|conversion\w*|action\w*)\b|اکشن|تبدیل|رویداد/iu]
+];
+function metricIcon(def){
+  const source = (def.sourceMetric || def.dflt).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]/g,' ');
+  const action = def.id === 'actions' || def.id === 'cpa';
+  const symbol = CORE_METRIC_SYMBOLS[def.id] || (def.formula ? (def.pct ? 'percent' : 'calculator')
+    : SOURCE_METRIC_SYMBOLS.find(([,pattern]) => pattern.test(source))?.[0] || (action ? 'target' : 'bars'));
+  const perUnit = def.money && def.id !== 'cost';
+  const shape = METRIC_SYMBOLS[symbol];
+  return `<i class="tara-icon kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${perUnit ? `<g transform="scale(.68)">${shape}</g>${METRIC_SYMBOLS.coin}` : shape}</svg></i>`;
+}
 const ICON = {
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -1004,8 +1056,8 @@ function metricDefs(R){
   // Deposit (Web), Lead, Sign Up…): its count, and cost per one.
   extraCols(R).forEach(col => {
     const source = R.parts.find(p => p.slideSourceMetrics?.has(col))?.slideSourceMetrics.get(col);
-    const name = add({id:'x:' + col, good:1, ok:true, extra:col}, source?.label || col);
-    add({id:'xc:' + col, money:true, good:-1, ok:true, extra:col}, 'هزینه به ازای ' + name);
+    const name = add({id:'x:' + col, good:1, ok:true, extra:col, sourceMetric:source?.col || col}, source?.label || col);
+    add({id:'xc:' + col, money:true, good:-1, ok:true, extra:col, sourceMetric:source?.col || col}, 'هزینه به ازای ' + name);
   });
   const operands = new Set(defs.filter(m => m.ok && !m.groupOnly).map(m => m.id));
   for(const f of S.cfg?.formulas || []){
@@ -1604,11 +1656,11 @@ function renderKpis(R, s, num){
   // running off the slide.
   const cols = n <= 3 ? Math.max(n, 1) : n === 4 ? 4 : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : n <= 12 ? 4 : n <= 15 ? 5 : 6;
   const rows = Math.ceil(n / cols) || 1;
-  const tiles = ms.map((id,i) => {
+  const tiles = ms.map(id => {
     const def = defs[id];
     const v = metricValue(id, d.t, d.t), pv = d.pt ? metricValue(id, d.pt, d.pt) : null;
     return `<div class="kpi-t" data-card="${esc(id)}">${GRIP}
-      ${darkSkin() ? `<i class="tara-icon">${TARA_ICONS[i % TARA_ICONS.length]}</i>` : ''}
+      ${metricIcon(def)}
       ${E('l:' + id, esc(def.label), '', 'div', 'kpi-l')}
       ${E('v:' + id, esc(fmtMetric(def, v)), '', 'div', 'kpi-v')}
       ${def.money ? E('u:' + id, 'تومان', '', 'div', 'kpi-u') : ''}
