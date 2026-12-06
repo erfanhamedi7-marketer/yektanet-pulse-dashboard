@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Weekly Slides</title>
+<link rel="stylesheet" href="/tara-report-font.css" id="taraFont">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -489,6 +490,59 @@
   .an-body li{margin-bottom:6px;}
   .an-body li::marker{color:var(--accent);}
   .an-body b{color:#15171C;}
+
+  /* Tara campaign deck, including the printed and standalone versions. */
+  .slide.tara{font-family:TaraReport,Vazirmatn,sans-serif;color:#faf7ff;background:radial-gradient(ellipse at 100% 0%,#30237273,transparent 56%),radial-gradient(ellipse at 0 100%,#65053746,transparent 55%),#100d1c}
+  .tara::before,.tara .s-bar,.tara .cv-panel,.tara .cv-period svg,.tara .kpi-t::after{display:none}
+  .tara .cv-logo{width:294px;height:294px;margin-top:-147px;border-radius:25%;box-shadow:0 0 0 14px #8273e60c,0 0 0 15px #8273e62a,0 0 0 40px #ed128208,0 0 0 41px #ed12821c,0 0 110px #8c126c40}
+  .tara .cv-text h1{order:0;color:#ff91c8;font-size:38px;margin:0}
+  .tara .cv-client{order:1;font-size:clamp(64px,1em + 80px,110px);font-weight:800;line-height:1.35;color:#faf7ff;overflow-wrap:anywhere}
+  .tara .cv-period{order:2;background:none;border:0;padding:0;margin-top:12px;color:#c7bdd9}
+  .tara .cv-kicker{display:none}
+  .tara .s-head{align-items:center;border-bottom:1px solid #6556797a;padding-bottom:18px}
+  .tara .s-head .s-logo-btn{background:white;padding:6px;border-radius:12px;width:50px;height:50px;justify-content:center}
+  .tara .s-head .s-logo{width:100%;height:100%;object-fit:contain}
+  .tara .s-titles h2{color:#faf7ff;font-size:46px}
+  .tara .s-head [data-k=kicker],.tara .s-head .s-titles,.tara .s-foot{color:#c7bdd9}
+  .tara .s-foot{background:#100d1b;border-color:#65567966}
+  .tara .s-num{color:#ff91c8}
+  .tara .ct-grid,.tara .kpi-grid{gap:12px}
+  .tara .ct-t,.tara .kpi-t,.tara .an-col,.tara .tara-findings article,.tara .s-chart,.tara .s-empty,.tara .mock-platform,.tara .mock-caption,.tara .slide-annotation{background:linear-gradient(135deg,#252039,#191526);border:1px solid #51445e;border-radius:17px;color:#faf7ff}
+  .tara .ct-grid .ct-t{padding:16px;min-height:72px;gap:12px}
+  .tara .ct-grid .ct-n{width:32px;height:32px;background:#393064;color:#e6dcff;border-radius:9px;font-size:18px}
+  .tara .ct-grid .ct-name{color:#faf7ff;font-size:19px}
+  .tara .kpi-t{min-height:0;padding:18px 24px;gap:2px}
+  .tara .kpi-v,.tara .an-h,.tara .an-body b,.tara .sec-title{color:#faf7ff}
+  .tara .kpi-l,.tara .kpi-u,.tara .ct-d,.tara .an-body,.tara .s-note{color:#d4cbdc}
+  .tara-icon{display:inline-grid;width:42px;height:42px;place-items:center;background:#ed00821c;color:#ff96c9;border:1px solid #ec408230;border-radius:14px}
+  .tara-icon svg{width:24px;height:24px}
+  .tara .s-table th,.tara .s-table tr.tot td{background:#302649;color:#ffc0e1}
+  .tara .s-table td{border-color:#ffffff1f;color:#faf7ff}
+  .tara .s-table tr:nth-child(even):not(.tot){background:#ffffff05}
+  .tara .s-table.dense td,.tara .s-table.dense th{padding:6px 8px}
+  .tara .s-chart{padding:14px}
+  .tara-split{display:grid;grid-template-columns:.85fr 1.7fr;align-items:center;gap:52px;height:100%}
+  .tara-feature{display:grid;align-content:center;gap:10px;padding:32px;border-radius:23px;background:radial-gradient(ellipse at 5% 0%,#84417b88,transparent 60%),linear-gradient(130deg,#432253,#21182f);border:1px solid #775078;min-height:290px}
+  .tara-feature strong{font-size:64px;color:#ff91c8;line-height:1.25}
+  .tara-feature b{font-size:26px}
+  .tara-ranking>div{display:grid;grid-template-columns:1.2fr 1.5fr .42fr .65fr;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #68566a4d;font-size:16px}
+  .tara-ranking i{background:#32283e;border-radius:8px;overflow:hidden}
+  .tara-ranking em{display:block;height:10px;background:linear-gradient(90deg,#ff72b9,#a092ff);border-radius:8px}
+  .tara-findings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center;height:100%;gap:12px}
+  .tara-findings article{padding:26px}
+  .tara-findings strong{font-size:39px}
+  .tara-findings p{color:#c7bdd9;line-height:1.8}
+  .tara-gallery{grid-template-columns:1.55fr 1fr;position:relative}
+  .tara-gallery .mock-item{grid-area:1/1;margin:0;grid-template-rows:minmax(0,1fr) 56px}
+  .tara-gallery .mock-item:last-child,.tara-gallery:has([value="2"]:checked) .mock-item:nth-child(2){visibility:hidden}
+  .tara-gallery:has([value="2"]:checked) .mock-item:last-child{visibility:visible}
+  .tara-picker{grid-area:1/2;align-self:center;display:grid;gap:12px;cursor:pointer;position:relative}
+  .tara-picker input{position:absolute;opacity:0}
+  .tara-picker span{display:block;cursor:pointer;border:1px solid #51445e;border-radius:14px;padding:14px;background:#20192c}
+  .tara-picker input:checked+span{border-color:#e864a7;background:#432253}
+  .tara-picker input:focus-visible+span{outline:2px solid #ff91c8}
+  .tara-findings h3{margin:12px 0 4px;color:#d4cbdc}
+
 </style>
 <script defer src="/excel-export.js"></script>
 </head>
@@ -553,6 +607,12 @@ const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s === null || s === undefined ? '' : s)
   .replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const TARA_ICONS = ['<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18m-6 5h3"/></svg>',
+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 13 10-6 1-3 6z"/></svg>',
+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m5 19 14-14"/><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="17" r="2.5"/></svg>',
+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M7 15h3l2-3 2 5 2-2h2"/></svg>',
+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>'];
 const ICON = {
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -1122,6 +1182,21 @@ const cfgKey = R => cfgKeyOf(R, activeTpl(R));
 function saveTplList(R, list){ store.set(tplListKey(R), {list}); }
 const TARA_BLACK_FRIDAY_TEMPLATE = 'تارا - بلک فرایدی (کپی)';
 const TARA_BLACK_FRIDAY_SOURCE_TEMPLATE = 'کمپین بلک فرایدی (کپی)';
+const TARA_PRESET = 'بلک‌فرایدی تارا';
+function taraSlides(){
+  const slide = (id, type, title, opts = {}) => ({id, type, title, on:true, ...opts});
+  return [
+    slide('cover','cover',''),
+    slide('campaigns','campaigns','کمپین‌های اجرا شده',{level:'medium'}),
+    slide('kpis','kpis','آمار کلی کمپین‌ها',{metrics:['cost','impressions','clicks','ctr','sessions','cps']}),
+    slide('timeline','chart','روند خرجکرد و سشن روزانه',{dim:'day',chart:'combo',metrics:['cost','sessions']}),
+    slide('spend','ranking','خرجکرد - به تفکیک مدیوم‌ها',{rankMetric:'cost'}),
+    slide('sessions','ranking','سشن - به تفکیک مدیوم',{rankMetric:'sessions'}),
+    slide('mediums','table','جدول مقایسه مدیوم‌ها',{dim:'medium',maxRows:16,metrics:['cost','costShare','impressions','clicks','ctr','sessions','cps','stc']}),
+    slide('findings','findings','جمع‌بندی'),
+    slide('gallery','mobile','نمونه تبلیغات اجرا شده')
+  ];
+}
 function taraBlackFridayTemplate(R){
   if(R.id !== 'tara-black-friday' || tplList(R).some(t => t.name === TARA_BLACK_FRIDAY_TEMPLATE)) return null;
   const tara = R.campaignTypeSources?.get('tara')?.part;
@@ -1132,6 +1207,7 @@ function taraBlackFridayTemplate(R){
   return template ? store.get(cfgKeyOf(tara, template.id), null) : null;
 }
 const SLIDE_TYPES = {
+  ranking:'رتبه‌بندی مدیوم‌ها', findings:'جمع‌بندی کمپین',
   desktop:'اسکرین‌شات دسکتاپ', mobile:'اسکرین‌شات موبایل',
   cover:'جلد', campaigns:'کمپین‌های اجرا شده (نوع کمپین‌ها)', kpis:'آمار کلی (کارت‌ها)', chart:'نمودار', table:'جدول مقایسه', text:'متن / تحلیل', section:'جداکننده'
 };
@@ -1478,7 +1554,7 @@ function renderTypesSlide(R, s, num){
     groups.sort((a, b) => at(a.key) - at(b.key));
   }
   const n = groups.length;
-  const cols = n <= 2 ? Math.max(n, 1) : n <= 4 ? 2 : n <= 9 ? 3 : 4;
+  const cols = S.cfg.design === 'tara' ? Math.min(4, n || 1) : n <= 2 ? Math.max(n, 1) : n <= 4 ? 2 : n <= 9 ? 3 : 4;
   const many = n > 6;
   const tiles = groups.map((g, i) => {
     const key = rk(g.key);
@@ -1501,10 +1577,11 @@ function renderKpis(R, s, num){
   // running off the slide.
   const cols = n <= 3 ? Math.max(n, 1) : n === 4 ? 4 : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : n <= 12 ? 4 : n <= 15 ? 5 : 6;
   const rows = Math.ceil(n / cols) || 1;
-  const tiles = ms.map(id => {
+  const tiles = ms.map((id,i) => {
     const def = defs[id];
     const v = metricValue(id, d.t, d.t), pv = d.pt ? metricValue(id, d.pt, d.pt) : null;
     return `<div class="kpi-t" data-card="${esc(id)}">${GRIP}
+      ${S.cfg.design === 'tara' ? `<i class="tara-icon">${TARA_ICONS[i % TARA_ICONS.length]}</i>` : ''}
       ${E('l:' + id, esc(def.label), '', 'div', 'kpi-l')}
       ${E('v:' + id, esc(fmtMetric(def, v)), '', 'div', 'kpi-v')}
       ${def.money ? E('u:' + id, 'تومان', '', 'div', 'kpi-u') : ''}
@@ -1532,7 +1609,7 @@ function tableHtml(R, s, d, groups, metricIds, dim){
     const v = metricValue(id, t, all);
     const bar = id === 'costShare' && v !== null ? `<i style="width:${Math.max(2, Math.round(v * 0.9))}px"></i>` : '';
     const val = E('c:' + rowKey + ':' + id, esc(fmtMetric(defs[id], v)), '', 'span');
-    return `<td class="n">${bar ? `<div class="bar-cell">${bar}${val}</div>` : val}</td>`;
+    return `<td class="n"${S.cfg.design === 'tara' && Number.isFinite(v) ? ' data-sort="' + v + '"' : ''}>${bar ? `<div class="bar-cell">${bar}${val}</div>` : val}</td>`;
   }).join('');
   const body = shown.map(g => {
     const key = rk(g.key);
@@ -1743,11 +1820,48 @@ function renderSectionSlide(R, s, num){
     <div class="sec-wrap"><span class="sec-bar"></span>${E('title', esc(s.title), 'عنوان بخش', 'h2', 'sec-title')}</div>
     ${slideFoot(R, num)}</section>`;
 }
+function renderTaraInsights(R, s, num){
+  const d = dataFor(s), groups = groupRows(R, d.rows, 'medium').groups;
+  const empty = '<div class="s-empty">برای این شاخص در بازهٔ انتخابی داده‌ای وجود ندارد.</div>';
+  const share = (v, total) => faPct(total > 0 ? 100 * v / total : null);
+  let body = empty;
+  if(s.type === 'ranking'){
+    const key = s.rankMetric === 'sessions' ? 'sessions' : 'cost';
+    const rows = groups.filter(g => g.t[key] > 0).sort((a,b) => b.t[key] - a.t[key]);
+    const lead = rows[0], unit = key === 'cost' ? 'تومان' : 'سشن';
+    if(lead){
+      const shown = rows.length > 12 ? rows.slice(0,11).concat({name:'سایر',t:totals(rows.slice(11).flatMap(g => g.rows))}) : rows;
+      const peak = Math.max(...shown.map(g => g.t[key]));
+      body = `<div class="tara-split"><aside class="tara-feature"><span>بیشترین سهم از ${key === 'cost' ? 'خرجکرد' : 'سشن'}</span>
+        <strong>${share(lead.t[key],d.t[key])}</strong><b>${esc(lead.name)}</b><small>${faCompact(lead.t[key])} ${unit}</small></aside>
+        <div class="tara-ranking">${shown.map(g => `<div><span>${esc(g.name)}</span><i><em style="width:${100*g.t[key]/peak}%"></em></i>
+          <b>${share(g.t[key],d.t[key])}</b><small>${faCompact(g.t[key])}</small></div>`).join('')}</div></div>`;
+    }
+  }else if(groups.length){
+    const cards = [['sessions','بیشترین سشن'],['cps','کمترین هزینه به ازای سشن'],['impressions','بیشترین نمایش']].map(([key,title],i) => {
+      const byValue = groups.map(g => ({g,v:metricValue(key,g.t,d.t)}))
+        .filter(({g,v}) => v != null && (key === 'cps' ? g.t.sessions > 0 && g.t.cost > 0 : v > 0))
+        .sort((a,b) => key === 'cps' ? a.v-b.v : b.v-a.v);
+      const best = byValue[0];
+      const detail = !best ? 'داده‌ای برای این شاخص ثبت نشده است.' : key === 'cps'
+        ? best.g.name + ' · هزینه به ازای سشن کل کمپین ' + fa(metricValue('cps',d.t,d.t)) + ' تومان'
+        : best.g.name + ' · سهم از هزینه ' + share(best.g.t.cost,d.t.cost) + ' · سهم از ' + (key === 'sessions' ? 'سشن' : 'نمایش') + ' ' + share(best.v,d.t[key]);
+      return `<article><i class="tara-icon">${[ICON.chart,ICON.flag,ICON.cal][i]}</i>${E('h'+i,title,'عنوان','h3')}
+        ${E('v'+i,best ? fa(best.v) + (key === 'cps' ? ' تومان' : '') : '—','','strong')}${E('b'+i,esc(detail),'تحلیل','p')}</article>`;
+    });
+    body = '<div class="tara-findings">' + cards.join('') + '</div>';
+  }
+  return `<section class="slide">${slideHead(R,s,periodOf(d))}<div class="s-body">${body}</div>${slideFoot(R,num)}</section>`;
+}
 function renderSlide(R, s, num){
   switch(s.type){
+    case 'ranking': case 'findings': return renderTaraInsights(R, s, num);
     case 'desktop': case 'mobile': {
-      return `<section class="slide">${slideHead(R, s, periodOf(S.data))}
-        <div class="s-body"><div class="mock-stage">${[1,2].map(slot => {
+      const gallery = S.cfg.design === 'tara' && s.id === 'gallery';
+      const picker = gallery ? `<form class="tara-picker" aria-label="انتخاب نمونه تبلیغ">
+        ${[1,2].map(slot => `<label><input type="radio" name="sample" value="${slot}" ${slot === 1 ? 'checked' : ''}><span>${esc(readShot(s.id,slot).caption || 'نمونهٔ تبلیغ ' + fa(slot))}</span></label>`).join('')}</form>` : '';
+      return `<section class="slide">${slideHead(R, s, periodOf(dataFor(s)))}
+        <div class="s-body"><div class="mock-stage${gallery ? ' tara-gallery' : ''}">${picker}${[1,2].map(slot => {
           const shot = readShot(s.id, slot);
           return `<figure class="mock-item"><div class="mock-platform"><div class="mock-device mock-${deviceForSlot(s, slot)}"><div class="mock-screen">
             ${shot.src ? `<img src="${esc(shot.src)}" style="${cropStyle(shot)}" alt="تصویر تبلیغ ${fa(slot)}">` : ''}
@@ -1774,7 +1888,7 @@ function alpha(hex, a){
   return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`;
 }
 function drawChart(R, s, canvas){
-  const th = themeOf(R);
+  const th = {...themeOf(R), dark:S.cfg.design === 'tara'};
   let defs, ms, groups, all;
   if(s.source === 'file'){
     // An uploaded file: its rows in their own order, nothing grouped away.
@@ -1807,7 +1921,8 @@ function drawChart(R, s, canvas){
 const chartSpecs = new WeakMap();
 function renderChartSpec(canvas, {type, th, labels, series}){
   const colors = [th.accent, th.second];
-  const font = {family:FONT, size:15};
+  const font = {family:th.dark ? 'TaraReport, ' + FONT : FONT, size:15};
+  const textColor = th.dark ? '#d4cbdc' : '#6B6E7C';
   const tick = def => v => def.formula ? fmtMetric(def,v) : def.pct ? faPct(v) : faCompact(v);
   let config;
   if(type === 'doughnut'){
@@ -1837,12 +1952,12 @@ function renderChartSpec(canvas, {type, th, labels, series}){
     });
     const valAxis = (def, i) => ({
       position: horizontal ? (i === 0 ? 'bottom' : 'top') : (i === 0 ? 'right' : 'left'),
-      beginAtZero:true, grid:{display:i === 0, color:'#F0EBE1'}, border:{display:false},
-      ticks:{font, color:'#6B6E7C', callback:tick(def), maxTicksLimit:6},
+      beginAtZero:true, grid:{display:i === 0, color:th.dark ? '#ffffff20' : '#F0EBE1'}, border:{display:false},
+      ticks:{font, color:textColor, callback:tick(def), maxTicksLimit:6},
       title:{display:true, text:def.label + (def.money ? ' (تومان)' : ''), font:{...font, size:14, weight:'600'}, color:colors[i]}
     });
     const catAxis = {grid:{display:false}, border:{color:'#E5DFD2'},
-      ticks:{font, color:'#3E424C', autoSkip:true, maxRotation:0, autoSkipPadding:14,
+      ticks:{font, color:th.dark ? textColor : '#3E424C', autoSkip:true, maxRotation:0, autoSkipPadding:14,
              callback(v){ const l = this.getLabelForValue(v); return String(l).length > 22 ? String(l).slice(0, 21) + '…' : l; }}};
     const scales = horizontal ? {y:{...catAxis, position:'right'}, x:valAxis(series[0], 0)} : {x:catAxis, y:valAxis(series[0], 0)};
     if(series[1]) scales[horizontal ? 'x1' : 'y1'] = valAxis(series[1], 1);
@@ -1850,6 +1965,7 @@ function renderChartSpec(canvas, {type, th, labels, series}){
       plugins:{legend:{position:'top', align:'start', rtl:true, labels:{font:{...font, size:16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
         tooltip:{rtl:true, callbacks:{label:c => `${c.dataset.label}: ${fmtMetric(series[c.datasetIndex], c.raw)}`}}}}};
   }
+  if(th.dark) config.options.plugins.legend.labels.color = textColor;
   // Sized from the slide's own 1280×720 layout: a responsive chart would
   // measure the scaled-down frame on a phone and draw itself a quarter size.
   const box = canvas.parentElement;
@@ -2244,6 +2360,7 @@ function renderDeck(R){
     const sid = item.dataset.sid;
     const slideEl = $('.slide', item);
     slideEl.dataset.sid = sid;
+    slideEl.classList.toggle('tara', S.cfg.design === 'tara');
     const annotation = annotationText(sid);
     if(annotation){
       const footer = slideEl.querySelector('.s-foot');
@@ -2499,7 +2616,7 @@ function resetSlide(R, sid){
   const list = S.cfg.slides, i = list.findIndex(s => s.id === sid);
   if(i < 0) return;
   const s = list[i];
-  const builtIn = defaultSlides(R).find(d => d.id === sid);
+  const builtIn = (S.cfg.design === 'tara' ? taraSlides() : defaultSlides(R)).find(d => d.id === sid);
   list[i] = Object.assign(builtIn || newSlide(R, s.type, sid), {on: s.on !== false}, s.group ? {group: s.group} : {});
   if(S.cfg.tpl) delete S.cfg.tpl[sid];
   delete S.edits[sid];
@@ -2610,7 +2727,7 @@ function renderSettings(R){
           ${tb.headers.map((h, ci) => ci === +s.file.labelCol ? '' : `<label class="check"><input type="checkbox" data-s="${i}" data-fval="${ci}" ${(s.file.valueCols || []).includes(ci) ? 'checked' : ''}>${esc(h)}</label>`).join('')}
         </div></div>` : ''}
       </div>` : ''}`;
-    const mets = isMockup(s) || ['cover', 'text', 'campaigns', 'section'].includes(s.type) || fileSrc ? '' : `
+    const mets = isMockup(s) || ['cover', 'text', 'campaigns', 'section', 'ranking', 'findings'].includes(s.type) || fileSrc ? '' : `
       <div class="field"><span>متریک‌ها${s.type === 'chart' ? ' (نمودار: دو تای اول؛ دایره‌ای: فقط اولی)' : ''}</span><div class="metric-checks">
         ${usable.filter(m => !m.extra).map(metBox).join('')}
       </div></div>
@@ -2686,6 +2803,7 @@ function renderSettings(R){
       <div class="set-foot" style="margin-top:10px">
         <button type="button" class="btn sm" id="tplNewCopy">+ قالب تازه (کپی از قالب باز)</button>
         <button type="button" class="btn sm" id="tplNewBlank">+ قالب تازه (ساختار پیش‌فرض)</button>
+        <button type="button" class="btn sm" id="tplTara">+ قالب بلک‌فرایدی تارا</button>
         ${taraBlackFridayTemplate(R) ? '<button type="button" class="btn sm" id="tplCopyFromTara">کپی «تارا - بلک فرایدی (کپی)» از تارا</button>' : ''}
       </div>
     </section>
@@ -3453,6 +3571,11 @@ function wireSettings(R){
     if(source) addTemplate(TARA_BLACK_FRIDAY_TEMPLATE, source);
   });
   $('#tplNewCopy').addEventListener('click', () => tplNew(activeTpl(R)));
+  $('#tplTara').addEventListener('click', () => {
+    const cfg = {...S.cfg, design:'tara', theme:{accent:'#afa2ff',second:'#ff72b9'},
+      title:'گزارش کمپین بلک‌فرایدی', kicker:'', compare:false, slides:taraSlides(), tpl:{}, tplSavedAt:null};
+    addTemplate(TARA_PRESET, cfg);
+  });
   $('#tplNewBlank').addEventListener('click', () => tplNew(null));
   $$('[data-tplcopy]').forEach(b => b.addEventListener('click', () => tplNew(b.dataset.tplcopy)));
   $$('[data-tplopen]').forEach(b => b.addEventListener('click', () => switchTemplate(R, b.dataset.tplopen, 'settings')));
@@ -3631,8 +3754,13 @@ async function exportHtml(){
   const filename = fileBase() + '.html';
   const slides = await deckSnapshots(true);
   if(!slides.length) return;
-  let library = '';
+  let library = '', taraFont = '';
   try{
+    if(S.cfg.design === 'tara'){
+      const res = await fetch($('#taraFont').href);
+      if(!res.ok) throw Error();
+      taraFont = await res.text();
+    }
     const images = slides.flatMap(sl => $$('img[src]', sl)).filter(img => !img.src.startsWith('data:'));
     const sources = new Map(await Promise.all([...new Set(images.map(img => img.src))].map(async src => {
       const res = await fetch(src);
@@ -3659,7 +3787,7 @@ async function exportHtml(){
 <title>${esc(title)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<style>${$('#slideCss').textContent}
+<style>${taraFont}${$('#slideCss').textContent}
 html,body{margin:0;background:#F2EDE1;}
 .x-deck{max-width:1280px;margin:0 auto;padding:12px;}
 .x-nav{display:flex;gap:16px;align-items:center;justify-content:center;padding:12px;font-family:Vazirmatn,system-ui,sans-serif;}
@@ -3668,13 +3796,50 @@ html,body{margin:0;background:#F2EDE1;}
 .x-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:#fff;box-shadow:0 24px 48px -28px rgba(58,46,24,.38);}
 .x-frame > .slide{position:absolute;top:0;right:0;transform-origin:top right;}
 .x-empty{display:none !important;}
+@media screen{
+  .tara-viewer{min-height:100dvh;background:#100d1c;color:#faf7ff;display:grid;align-content:center;padding-bottom:57px}
+  .tara-viewer .x-deck{width:100%;padding:0}
+  .tara-viewer .x-frame{border-radius:0}
+  .tara-viewer .x-nav{position:fixed;inset:auto 0 0;z-index:5;height:57px;padding:0 6vw;background:#100d1bf5;border-top:1px solid #65567966;color:#d9cfe3;font-family:TaraReport,sans-serif}
+  .tara-viewer .x-nav button,.tara-viewer th button{background:none;color:inherit;border:0;font:inherit;cursor:pointer}
+  .tara-viewer .x-dots{display:flex;overflow:auto;align-items:center}
+  .tara-viewer .x-dots button{padding:0 5px}
+  .tara-viewer .x-dots button:before{content:'';display:block;width:6px;height:6px;background:#7c6e90;border-radius:8px}
+  .tara-viewer .x-dots [aria-current=true]:before{width:16px;background:#f94baa}
+  .tara-viewer th[aria-sort]{color:#ff91c8}
+}
+@media screen and (max-width:760px){
+  .tara-viewer{display:block}
+  .tara-viewer .x-frame,.tara-viewer .slide{width:100%;height:auto;min-height:calc(100dvh - 57px);aspect-ratio:auto}
+  .tara-viewer .slide{position:relative;transform:none!important;padding:26px 5vw 18px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+  .tara-viewer .slide-surface{position:relative;height:auto;padding:0}
+  .tara-viewer .s-head,.tara-viewer .s-body,.tara-viewer .s-foot,.tara-viewer .cv-logo,.tara-viewer .cv-text,.tara-viewer .slide-annotation{position:relative;inset:auto;width:auto;height:auto}
+  .tara-viewer .cv-logo{width:140px;height:140px;margin:30px auto;padding:16px}
+  .tara-viewer .cv-text{align-items:center;text-align:center}
+  .tara-viewer .cv-client{font-size:66px}
+  .tara-viewer .cv-text h1,.tara-viewer .s-titles h2{font-size:29px}
+  .tara-viewer .cv-period{font-size:16px}
+  .tara-viewer .s-foot{padding:10px 0}
+  .tara-viewer .s-body{overflow:auto}
+  .tara-viewer .s-chart{position:relative;height:270px;min-width:560px}
+  .tara-viewer .ct-grid,.tara-viewer .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));height:auto}
+  .tara-viewer .kpi-t,.tara-viewer .ct-grid .ct-t{padding:10px}
+  .tara-viewer .kpi-v{font-size:21px!important}
+  .tara-viewer .ct-grid .ct-name{font-size:14px!important}
+  .tara-viewer .tara-split,.tara-viewer .tara-findings,.tara-viewer .tara-gallery{grid-template-columns:1fr;gap:12px}
+  .tara-viewer .tara-feature{min-height:0;padding:16px}
+  .tara-viewer .tara-feature strong{font-size:34px}
+  .tara-viewer .tara-ranking>div{font-size:12px}
+  .tara-viewer .tara-picker{grid-area:2/1}
+  .tara-viewer .s-table{min-width:970px;zoom:1!important}
+}
 @media print{@page{size:1280px 720px;margin:0;} html,body{background:#fff;} .x-deck{padding:0;gap:0;max-width:none;}
   .x-nav{display:none;} .x-deck .x-frame[hidden]{display:block;}
   .x-frame{width:1280px;height:720px;aspect-ratio:auto;border-radius:0;box-shadow:none;break-after:page;page-break-after:always;}
   .x-frame:last-child{break-after:auto;page-break-after:auto;} .x-frame > .slide{transform:none !important;}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head>
-<body><nav class="x-nav" aria-label="جابه‌جایی بین اسلایدها"><button id="prev" type="button">قبلی</button><span id="count" role="status"></span><button id="next" type="button">بعدی</button></nav><main class="x-deck">
+<body class="${S.cfg.design === 'tara' ? 'tara-viewer' : ''}"><nav class="x-nav" aria-label="جابه‌جایی بین اسلایدها"><button id="prev" type="button">قبلی</button>${S.cfg.design === 'tara' ? '<div class="x-dots" aria-label="انتخاب اسلاید"></div>' : ''}<span id="count" role="status"></span><button id="next" type="button">بعدی</button></nav><main class="x-deck">
 ${frames}
 </main>
 <script>
@@ -3693,6 +3858,39 @@ startHtmlViewer();
 function startHtmlViewer(){
   const frames = Array.from(document.querySelectorAll('.x-frame'));
   const prev = document.getElementById('prev'), next = document.getElementById('next');
+  const dots = document.querySelector('.x-dots');
+  if(dots){
+    frames.forEach((frame,i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', frame.querySelector('h2,h1')?.textContent || fa(i+1));
+      button.onclick = () => show(i);
+      dots.append(button);
+    });
+    document.querySelectorAll('.s-table').forEach(table => {
+      const headers = Array.from(table.tHead.rows[0].cells);
+      headers.forEach((th,col) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.append(...th.childNodes);
+        th.append(button);
+        button.onclick = () => {
+          const asc = th.getAttribute('aria-sort') === 'descending';
+          headers.forEach(h => h.removeAttribute('aria-sort'));
+          th.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
+          const body = table.tBodies[0], total = body.querySelector('.tot');
+          const rows = Array.from(body.rows).filter(row => row !== total);
+          rows.sort((a,b) => {
+            const x = a.cells[col], y = b.cells[col];
+            const cmp = x.hasAttribute('data-sort') && y.hasAttribute('data-sort')
+              ? Number(x.dataset.sort) - Number(y.dataset.sort) : x.textContent.localeCompare(y.textContent,'fa',{numeric:true});
+            return asc ? cmp : -cmp;
+          });
+          rows.forEach(row => body.insertBefore(row,total));
+        };
+      });
+    });
+  }
   let active = 0;
   document.querySelectorAll('[data-chart-spec]').forEach(canvas => {
     renderChartSpec(canvas, JSON.parse(canvas.dataset.chartSpec));
@@ -3704,13 +3902,14 @@ function startHtmlViewer(){
     const frame = frames[active];
     frame.firstElementChild.style.transform = 'scale(' + frame.clientWidth / 1280 + ')';
     document.getElementById('count').textContent = fa(active + 1) + ' از ' + fa(frames.length);
+    if(dots) Array.from(dots.children).forEach((b,i) => b.setAttribute('aria-current',String(i === active)));
     prev.disabled = active === 0;
     next.disabled = active === frames.length - 1;
   }
   prev.onclick = () => show(active - 1);
   next.onclick = () => show(active + 1);
   document.addEventListener('keydown', e => {
-    if(e.altKey || e.ctrlKey || e.metaKey) return;
+    if(e.altKey || e.ctrlKey || e.metaKey || e.target.matches('input,select,textarea')) return;
     if(['ArrowLeft','PageDown'].includes(e.key)) show(active + 1);
     else if(['ArrowRight','PageUp'].includes(e.key)) show(active - 1);
     else if(e.key === 'Home') show(0);
