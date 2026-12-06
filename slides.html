@@ -492,6 +492,9 @@
   .an-body b{color:#15171C;}
 
   /* Tara campaign deck, including the printed and standalone versions. */
+  .slide:not(.tara){--panel:var(--soft);--base:white;--line:#dedbe0;--bright:var(--ink);--alt:var(--accent)}
+  .slide:not(.tara) .tara-findings article{border:1px solid var(--line);border-radius:17px}
+  .slide:not(.tara) .tara-findings :is(h3,p){color:#444}
   .tara,.tara-viewer{
     --base:color-mix(in srgb,var(--accent) 7%,#0e1016);
     --panel:color-mix(in srgb,var(--accent) 19%,#1b1b22);
@@ -506,6 +509,7 @@
   .tara .cv-client{order:1;font-size:clamp(64px,1em + 80px,110px);font-weight:800;line-height:1.35;color:#faf7ff;overflow-wrap:anywhere}
   .tara .cv-period{order:2;background:none;border:0;padding:0;margin-top:12px;color:#c7bdd9}
   .tara .cv-kicker{display:none}
+  .tara .cv-kicker.custom-kicker{display:block;color:var(--bright);background:transparent;padding:0}
   .tara .s-head{align-items:center;border-bottom:1px solid var(--line);padding-bottom:18px}
   .tara .s-head .s-logo-btn{background:white;padding:6px;border-radius:12px;width:50px;height:50px;justify-content:center}
   .tara .s-head .s-logo{width:100%;height:100%;object-fit:contain}
@@ -679,6 +683,7 @@ function remoteKey(k){
   if((m = /^slides:cfg:([^.]+)(\.[\w-]+)?$/.exec(k))) return m[1] + '|cfg' + (m[2] || '');
   if((m = /^slides:edits:([^:.]+)(\.[\w-]+)?:(.+)$/.exec(k))) return m[1] + '|edits' + (m[2] || '') + '|' + m[3];
   if((m = /^slides:tpls:(.+)$/.exec(k))) return m[1] + '|tpls';
+  if((m = /^slides:skin:(.+)$/.exec(k))) return m[1] + '|skin';
   if(k === 'slides:merges') return '_|merges';
   return null;
 }
@@ -687,6 +692,7 @@ function localKeyOf(rk){
   if(p[0] === '_' && p[1] === 'merges') return 'slides:merges';
   if(/^cfg(\.[\w-]+)?$/.test(p[1])) return 'slides:cfg:' + p[0] + p[1].slice(3);
   if(/^edits(\.[\w-]+)?$/.test(p[1])) return 'slides:edits:' + p[0] + p[1].slice(5) + ':' + p.slice(2).join('|');
+  if(p[1] === 'skin') return 'slides:skin:' + p[0];
   if(p[1] === 'tpls') return 'slides:tpls:' + p[0];
   return null;
 }
@@ -1179,7 +1185,9 @@ const tplListKey = R => 'slides:tpls:' + R.id;
 const tplActiveKey = R => 'slides:tplActive:' + R.id;
 function tplList(R){
   const t = store.get(tplListKey(R), null);
-  return t && Array.isArray(t.list) && t.list.length ? t.list : [{id:MAIN_TPL, name:'قالب اصلی'}];
+  if(!Array.isArray(t?.list) || !t.list.length) return [{id:MAIN_TPL, name:'قالب اصلی'}];
+  return t.list.map(entry => entry.name === 'بلک‌فرایدی تارا' && store.get(cfgKeyOf(R,entry.id),{})?.design === 'tara'
+    ? {...entry,name:'گزارش کمپین'} : entry);
 }
 function activeTpl(R){
   const list = tplList(R), a = local.get(tplActiveKey(R), null);
@@ -1191,7 +1199,9 @@ const cfgKey = R => cfgKeyOf(R, activeTpl(R));
 function saveTplList(R, list){ store.set(tplListKey(R), {list}); }
 const TARA_BLACK_FRIDAY_TEMPLATE = 'تارا - بلک فرایدی (کپی)';
 const TARA_BLACK_FRIDAY_SOURCE_TEMPLATE = 'کمپین بلک فرایدی (کپی)';
-const TARA_PRESET = 'بلک‌فرایدی تارا';
+function darkSkin(){
+  return (S.skin || (S.cfg?.design === 'tara' ? 'dark' : 'light')) === 'dark';
+}
 function taraSlides(){
   const slide = (id, type, title, opts = {}) => ({id, type, title, on:true, ...opts});
   return [
@@ -1257,6 +1267,12 @@ function loadCfg(R){
   // The original preset stored this untagged pair on every client's template.
   if(cfg.design === 'tara' && !cfg.theme?.preset && cfg.theme?.accent === '#afa2ff' && cfg.theme.second === '#ff72b9') cfg.theme = null;
   S.cfg = cfg;
+  S.skin = store.get('slides:skin:' + R.id,null);
+  if(!S.skin){
+    // Retain the active legacy appearance when first opening an existing report.
+    S.skin = cfg.design === 'tara' ? 'dark' : 'light';
+    store.set('slides:skin:' + R.id,S.skin);
+  }
   if(!Array.isArray(cfg.slides) || !cfg.slides.length) cfg.slides = defaultSlides(R);
   // The first version listed campaigns with figures; this slide is now a
   // plain list of campaign types.
@@ -1546,7 +1562,7 @@ function renderCover(R, s){
     <div class="cv-panel"><span class="cv-ring r1"></span><span class="cv-ring r2"></span><span class="cv-ring r3"></span></div>
     <div class="cv-logo"><div class="s-logo-btn" data-logo title="برای عوض کردن لوگو کلیک کن">${logoHtml(R)}</div></div>
     <div class="cv-text">
-      ${E('kicker', esc(kicker), 'برچسب', 'div', 'cv-kicker')}
+      ${E('kicker', esc(kicker), 'برچسب', 'div', S.cfg.kicker || S.cfg.tpl?.[s.id]?.kicker || S.edits[s.id]?.kicker ? 'cv-kicker custom-kicker' : 'cv-kicker')}
       ${E('title', esc(S.cfg.title), 'عنوان گزارش', 'h1')}
       ${E('client', esc(R.title), 'اسم مشتری', 'div', 'cv-client')}
       <div class="cv-period">${ICON.cal}${E('period', esc(periodOf(d)), 'بازه‌ی گزارش', 'span')}</div>
@@ -1565,7 +1581,7 @@ function renderTypesSlide(R, s, num){
     groups.sort((a, b) => at(a.key) - at(b.key));
   }
   const n = groups.length;
-  const cols = S.cfg.design === 'tara' ? Math.min(4, n || 1) : n <= 2 ? Math.max(n, 1) : n <= 4 ? 2 : n <= 9 ? 3 : 4;
+  const cols = darkSkin() ? Math.min(4, n || 1) : n <= 2 ? Math.max(n, 1) : n <= 4 ? 2 : n <= 9 ? 3 : 4;
   const many = n > 6;
   const tiles = groups.map((g, i) => {
     const key = rk(g.key);
@@ -1592,7 +1608,7 @@ function renderKpis(R, s, num){
     const def = defs[id];
     const v = metricValue(id, d.t, d.t), pv = d.pt ? metricValue(id, d.pt, d.pt) : null;
     return `<div class="kpi-t" data-card="${esc(id)}">${GRIP}
-      ${S.cfg.design === 'tara' ? `<i class="tara-icon">${TARA_ICONS[i % TARA_ICONS.length]}</i>` : ''}
+      ${darkSkin() ? `<i class="tara-icon">${TARA_ICONS[i % TARA_ICONS.length]}</i>` : ''}
       ${E('l:' + id, esc(def.label), '', 'div', 'kpi-l')}
       ${E('v:' + id, esc(fmtMetric(def, v)), '', 'div', 'kpi-v')}
       ${def.money ? E('u:' + id, 'تومان', '', 'div', 'kpi-u') : ''}
@@ -1620,7 +1636,7 @@ function tableHtml(R, s, d, groups, metricIds, dim){
     const v = metricValue(id, t, all);
     const bar = id === 'costShare' && v !== null ? `<i style="width:${Math.max(2, Math.round(v * 0.9))}px"></i>` : '';
     const val = E('c:' + rowKey + ':' + id, esc(fmtMetric(defs[id], v)), '', 'span');
-    return `<td class="n"${S.cfg.design === 'tara' && Number.isFinite(v) ? ' data-sort="' + v + '"' : ''}>${bar ? `<div class="bar-cell">${bar}${val}</div>` : val}</td>`;
+    return `<td class="n"${darkSkin() && Number.isFinite(v) ? ' data-sort="' + v + '"' : ''}>${bar ? `<div class="bar-cell">${bar}${val}</div>` : val}</td>`;
   }).join('');
   const body = shown.map(g => {
     const key = rk(g.key);
@@ -1868,7 +1884,7 @@ function renderSlide(R, s, num){
   switch(s.type){
     case 'ranking': case 'findings': return renderTaraInsights(R, s, num);
     case 'desktop': case 'mobile': {
-      const gallery = S.cfg.design === 'tara' && s.id === 'gallery';
+      const gallery = s.id === 'gallery';
       const picker = gallery ? `<form class="tara-picker" aria-label="انتخاب نمونه تبلیغ">
         ${[1,2].map(slot => `<label><input type="radio" name="sample" value="${slot}" ${slot === 1 ? 'checked' : ''}><span>${esc(readShot(s.id,slot).caption || 'نمونهٔ تبلیغ ' + fa(slot))}</span></label>`).join('')}</form>` : '';
       return `<section class="slide">${slideHead(R, s, periodOf(dataFor(s)))}
@@ -1899,7 +1915,7 @@ function alpha(hex, a){
   return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`;
 }
 function drawChart(R, s, canvas){
-  const th = {...themeOf(R), dark:S.cfg.design === 'tara'};
+  const th = {...themeOf(R), dark:darkSkin()};
   if(th.dark){
     th.accent = mixHex(th.accent,'#ffffff',0.28);
     th.second = mixHex(th.second,'#ffffff',0.42);
@@ -2375,7 +2391,7 @@ function renderDeck(R){
     const sid = item.dataset.sid;
     const slideEl = $('.slide', item);
     slideEl.dataset.sid = sid;
-    slideEl.classList.toggle('tara', S.cfg.design === 'tara');
+    slideEl.classList.toggle('tara', darkSkin());
     const annotation = annotationText(sid);
     if(annotation){
       const footer = slideEl.querySelector('.s-foot');
@@ -2582,7 +2598,14 @@ function wireDeck(R){
   });
   $('#presentBtn').addEventListener('click', () => openPresent(0));
   $('#pdfBtn').addEventListener('click', exportPdf);
-  $('#htmlBtn').addEventListener('click', exportHtml);
+  $('#htmlBtn').addEventListener('click', async e => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    const label = button.querySelector('.t');
+    label.textContent = 'در حال ساخت HTML…';
+    try{ await exportHtml(); }
+    finally{ button.disabled = false; label.textContent = 'HTML'; }
+  });
 }
 
 $('#logoFile').addEventListener('change', e => {
@@ -2631,7 +2654,7 @@ function resetSlide(R, sid){
   const list = S.cfg.slides, i = list.findIndex(s => s.id === sid);
   if(i < 0) return;
   const s = list[i];
-  const builtIn = (S.cfg.design === 'tara' ? taraSlides() : defaultSlides(R)).find(d => d.id === sid);
+  const builtIn = (S.cfg.layout === 'campaign' || S.cfg.design === 'tara' ? taraSlides() : defaultSlides(R)).find(d => d.id === sid);
   list[i] = Object.assign(builtIn || newSlide(R, s.type, sid), {on: s.on !== false}, s.group ? {group: s.group} : {});
   if(S.cfg.tpl) delete S.cfg.tpl[sid];
   delete S.edits[sid];
@@ -2806,6 +2829,12 @@ function renderSettings(R){
   const tplN = templateCount();
 
   $('#view').innerHTML = backBar(R) + `<div class="set-grid">
+    <section class="card"><h3>پوسته</h3><p class="hint">این انتخاب برای همهٔ قالب‌های همین گزارش اعمال می‌شود.</p>
+      <div class="row" role="radiogroup" aria-label="پوسته">
+        <label class="check"><input type="radio" name="reportSkin" value="light" ${darkSkin() ? '' : 'checked'}>تم روشن</label>
+        <label class="check"><input type="radio" name="reportSkin" value="dark" ${darkSkin() ? 'checked' : ''}>تم دارک</label>
+      </div>
+    </section>
     <section class="card"><h3>قالب‌های این گزارش</h3><p class="hint">هر قالب یه نسخه‌ی کامل از گزارشه: اسلایدها، تنظیمات، فیلترها و متن‌های ذخیره‌شده. هر چی تو این صفحه و روی اسلایدها عوض کنی، تو قالب باز ذخیره می‌شه. قالب باز رو از بالای صفحه (کنار «دیدن گزارش») یا با «باز کردن» عوض کن.</p>
       <div class="camp-list" style="max-height:none">${tplList(R).map((t, ti) => `<div class="camp-row" style="grid-template-columns:minmax(0,1fr) auto">
         <span class="row" style="gap:8px;align-items:center;flex-wrap:nowrap"><input class="inp" data-tplname="${ti}" value="${esc(t.name || '')}" placeholder="اسم قالب" style="max-width:260px">
@@ -2817,8 +2846,8 @@ function renderSettings(R){
         </span></div>`).join('')}</div>
       <div class="set-foot" style="margin-top:10px">
         <button type="button" class="btn sm" id="tplNewCopy">+ قالب تازه (کپی از قالب باز)</button>
+        <button type="button" class="btn sm" id="tplCampaign">+ چیدمان گزارش کمپین</button>
         <button type="button" class="btn sm" id="tplNewBlank">+ قالب تازه (ساختار پیش‌فرض)</button>
-        <button type="button" class="btn sm" id="tplTara">+ قالب بلک‌فرایدی تارا</button>
         ${taraBlackFridayTemplate(R) ? '<button type="button" class="btn sm" id="tplCopyFromTara">کپی «تارا - بلک فرایدی (کپی)» از تارا</button>' : ''}
       </div>
     </section>
@@ -2997,6 +3026,10 @@ function wireSettings(R){
     open.forEach(id => { const x = document.getElementById(id); if(x) x.open = true; });
     window.scrollTo(0, y);
   };
+  $$('[name="reportSkin"]', view).forEach(input => input.onchange = () => {
+    S.skin = input.value;
+    if(!store.set('slides:skin:' + R.id,S.skin)) toast('ذخیرهٔ پوسته ممکن نشد');
+  });
   const form = $('#formulaForm'), fields = form.elements;
   const removeFormula = $('[data-remove-formula]', form);
   fields.existing.onchange = () => {
@@ -3586,10 +3619,8 @@ function wireSettings(R){
     if(source) addTemplate(TARA_BLACK_FRIDAY_TEMPLATE, source);
   });
   $('#tplNewCopy').addEventListener('click', () => tplNew(activeTpl(R)));
-  $('#tplTara').addEventListener('click', () => {
-    const cfg = {...S.cfg, design:'tara', theme:null,
-      title:'گزارش کمپین بلک‌فرایدی', kicker:'', compare:false, slides:taraSlides(), tpl:{}, tplSavedAt:null};
-    addTemplate(TARA_PRESET, cfg);
+  $('#tplCampaign').onclick = () => addTemplate('گزارش کمپین', {
+    ...S.cfg, layout:'campaign', design:undefined, slides:taraSlides(), tpl:{}, tplSavedAt:null
   });
   $('#tplNewBlank').addEventListener('click', () => tplNew(null));
   $$('[data-tplcopy]').forEach(b => b.addEventListener('click', () => tplNew(b.dataset.tplcopy)));
@@ -3641,6 +3672,7 @@ function snapshot(slideEl, interactive){
   dstCanvases.forEach((c, i) => {
     const spec = interactive && chartSpecs.get(srcCanvases[i]);
     if(spec){
+      c.staticChart = srcCanvases[i].toDataURL('image/png');
       c.dataset.chartSpec = JSON.stringify(spec);
       return;
     }
@@ -3763,21 +3795,59 @@ function download(name, text, type){
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
+// Capture the client-facing snapshot. Each image includes its font, logo, cropped
+// screenshots and chart pixels before conversion to a self-contained JPEG.
+async function slidePicture(slide, fontCss){
+  const copy = slide.cloneNode(true);
+  const originals = $$('canvas', slide);
+  $$('canvas', copy).forEach((canvas,i) => {
+    const img = document.createElement('img');
+    img.src = originals[i].staticChart;
+    canvas.replaceWith(img);
+  });
+  const gallery = copy.querySelector('.tara-gallery');
+  if(gallery){
+    gallery.classList.remove('tara-gallery');
+    gallery.querySelector('.tara-picker')?.remove();
+  }
+  const width = 1280, height = copy.classList.contains('has-annotation') ? 840 : 720;
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS,'svg');
+  svg.setAttribute('width',width);
+  svg.setAttribute('height',height);
+  const frame = document.createElementNS(svgNS,'foreignObject');
+  frame.setAttribute('width','100%');
+  frame.setAttribute('height','100%');
+  const css = document.createElement('style');
+  css.textContent = fontCss + $('#slideCss').textContent
+    + '.x-empty{display:none!important}.slide{font-family:TaraReport,Tahoma,sans-serif}';
+  frame.append(css,copy);
+  svg.append(frame);
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  canvas.getContext('2d').drawImage(img,0,0);
+  return canvas.toDataURL('image/jpeg',0.92);
+}
 async function exportHtml(){
   const R = S.report;
   const title = R.title + ' — ' + S.cfg.title + (S.data.win ? ' — ' + periodLabel(S.data.win.from, S.data.win.to) : '');
   const filename = fileBase() + '.html';
   const slides = await deckSnapshots(true);
   if(!slides.length) return;
+  const tara = darkSkin();
+  const pictures = [];
   let library = '', taraFont = '', taraViewerCss = '';
   try{
-    if(S.cfg.design === 'tara'){
-      [taraFont, taraViewerCss] = await Promise.all([$('#taraFont').href, '/tara-viewer.css'].map(async url => {
-        const res = await fetch(url);
-        if(!res.ok) throw Error();
-        return res.text();
-      }));
-    }
+    const assets = [$('#taraFont').href];
+    if(tara) assets.push('/tara-viewer.css');
+    [taraFont, taraViewerCss = ''] = await Promise.all(assets.map(async url => {
+      const res = await fetch(url);
+      if(!res.ok) throw Error();
+      return res.text();
+    }));
     const images = slides.flatMap(sl => $$('img[src]', sl)).filter(img => !img.src.startsWith('data:'));
     const sources = new Map(await Promise.all([...new Set(images.map(img => img.src))].map(async src => {
       const res = await fetch(src);
@@ -3797,8 +3867,12 @@ async function exportHtml(){
       if(!res.ok) throw Error();
       library = await res.text();
     }
-  }catch{ toast('تصویر یا فایل نمودار بارگیری نشد. خروجی HTML را دوباره بگیر.'); return; }
-  const tara = S.cfg.design === 'tara';
+    for(const [i,slide] of slides.entries()){
+      const src = await slidePicture(slide,taraFont);
+      const label = slide.querySelector('h2,h1')?.textContent || '';
+      pictures.push(`<img width="1280" height="${slide.classList.contains('has-annotation') ? 840 : 720}" src="${src}" alt="اسلاید ${fa(i+1)} — ${esc(label)}">`);
+    }
+  }catch{ toast('ساخت نسخهٔ تصویری گزارش ممکن نشد. صفحه را تازه کن و دوباره خروجی بگیر.'); return; }
   if(tara) slides.forEach(sl => {
     const content = document.createElement('div');
     content.className = 'story-content';
@@ -3826,21 +3900,41 @@ ${taraViewerCss}
   .x-frame{width:1280px;height:720px;aspect-ratio:auto;border-radius:0;box-shadow:none;break-after:page;page-break-after:always;}
   .x-frame:last-child{break-after:auto;page-break-after:auto;} .x-frame > .slide{transform:none !important;}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+/* Images are the default, including local file previews which disable JavaScript. */
+.picture-deck{margin:0 auto;width:100%;max-width:1280px}
+.picture-deck img{display:block;width:100%;height:auto;margin:0 auto 8px}
+html:not(.live-deck),html:not(.live-deck) body{height:auto;overflow:auto}
+html:not(.live-deck) .x-nav,html:not(.live-deck) .x-deck,.live-deck .picture-deck{display:none}
+@media print{.picture-deck img{margin:0;break-after:page}}
 </style></head>
-<body class="${tara ? 'tara-viewer' : ''}" style="${tara ? esc(themeVars(R)) : ''}"><nav class="x-nav" aria-label="جابه‌جایی بین اسلایدها">
+<body class="${tara ? 'tara-viewer' : ''}" style="${tara ? esc(themeVars(R)) : ''}"><main class="picture-deck" aria-label="تصاویر اسلایدها">${pictures.join('')}</main><template id="liveContent"><nav class="x-nav" aria-label="جابه‌جایی بین اسلایدها">
 ${tara ? '<span class="story-label"></span><span class="scroll-tip">اسکرول برای ورق زدن</span>' : ''}
 <button id="prev" type="button" aria-label="اسلاید قبلی">${tara ? '→' : 'قبلی'}</button>
 ${tara ? '<div class="x-dots" aria-label="انتخاب اسلاید"></div>' : ''}
 <button id="next" type="button" aria-label="اسلاید بعدی">${tara ? '←' : 'بعدی'}</button><span id="count" role="status"></span></nav><main class="x-deck">
 ${frames}
-</main>
-<script>
+</main></template>
+<script id="chartSource" type="text/plain">
 ${library.replace(/<\/script/gi, '<\\/script')}
 <\/script><script>
 const NF = {}, FONT = ${JSON.stringify(FONT)}, PIE = ${JSON.stringify(PIE)};
 const faPct = ${faPct.toString()};
 ${[fa, faCompact, fmtMetric, alpha, renderChartSpec, startHtmlViewer].map(fn => fn.toString()).join('\n')}
-startHtmlViewer();
+const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if(!appleMobile){
+  try{
+    const template = document.getElementById('liveContent');
+    template.replaceWith(template.content);
+    const source = document.getElementById('chartSource');
+    if(source.textContent.trim()){
+      const script = document.createElement('script');
+      script.textContent = source.textContent;
+      source.replaceWith(script);
+    }
+    document.documentElement.classList.add('live-deck');
+    startHtmlViewer();
+  }catch{ document.documentElement.classList.remove('live-deck'); }
+}
 <\/script>
 </body></html>`;
   download(filename, doc, 'text/html');
