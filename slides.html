@@ -493,6 +493,8 @@
   .s-table tr.tot td:last-child{border-radius:14px 0 0 14px;}
   .s-table tr.oth td{color:#6B6E7C;}
   .s-table.dense{font-size:15px;}
+  .publisher-list{height:100%;overflow:auto;overscroll-behavior:contain}
+  .publisher-list th{position:sticky;top:0;z-index:1}
   .s-table.dense td{padding:8px 14px;}
   .s-table.dense th{padding:10px 14px;font-size:14px;}
   .pill{display:inline-block;padding:3px 12px;border-radius:999px;background:var(--soft);color:var(--ink);font-size:14px;font-weight:700;white-space:nowrap;}
@@ -1764,14 +1766,16 @@ function renderTypesSlide(R, s, num){
                            : '<div class="s-empty">توی این بازه کمپینی اجرا نشده</div>'}</div>
     ${slideFoot(R, num)}</section>`;
 }
-function renderKpis(R, s, num){
-  const defs = defsById(R), d = dataFor(s);
-  const ms = (s.metrics || []).filter(id => defs[id] && defs[id].ok && !defs[id].groupOnly);
-  const n = ms.length;
+function kpiGrid(n,tiles){
   // Up to three rows; past eight cards the tiles get smaller rather than
   // running off the slide.
   const cols = n <= 3 ? Math.max(n, 1) : n === 4 ? 4 : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : n <= 12 ? 4 : n <= 15 ? 5 : 6;
   const rows = Math.ceil(n / cols) || 1;
+  return `<div class="kpi-grid ${rows >= 3 ? 'dense tiny' : rows > 1 && cols > 3 ? 'dense' : ''} ${cols >= 5 ? 'c5' : ''}" style="--cols:${cols};--th:${rows >= 3 ? 0 : rows > 1 ? 196 : 260}px">${tiles}</div>`;
+}
+function renderKpis(R, s, num){
+  const defs = defsById(R), d = dataFor(s);
+  const ms = (s.metrics || []).filter(id => defs[id] && defs[id].ok && !defs[id].groupOnly);
   const tiles = ms.map(id => {
     const def = defs[id];
     const v = metricValue(id, d.t, d.t), pv = d.pt ? metricValue(id, d.pt, d.pt) : null;
@@ -1784,7 +1788,7 @@ function renderKpis(R, s, num){
     </div>`;
   }).join('');
   return `<section class="slide">${slideHead(R, s, periodOf(d))}
-    <div class="s-body">${n ? `<div class="kpi-grid ${rows >= 3 ? 'dense tiny' : rows > 1 && cols > 3 ? 'dense' : ''} ${cols >= 5 ? 'c5' : ''}" style="--cols:${cols};--th:${rows >= 3 ? 0 : rows > 1 ? 196 : 260}px">${tiles}</div>`
+    <div class="s-body">${ms.length ? kpiGrid(ms.length,tiles)
                            : '<div class="s-empty">متریکی برای این اسلاید انتخاب نشده</div>'}</div>
     ${slideFoot(R, num)}</section>`;
 }
@@ -2130,17 +2134,32 @@ function deliveryPages(R,s,first){
   }
   const result = summarizeDelivery(rows,publisher,row => S.cfg.deliveryNames?.[s.type + ':' + row.medium] || row.medium);
   const label = publisher ? 'تعداد پابلیشر' : 'تعداد محتوا';
-  const summary = [['کل',fa(result.count)]];
-  if(publisher) summary.push(['پابلیشر اختصاصی',fa(result.dedicated)]);
-  const counts = result.mediums.map(([medium,count]) => [medium,fa(count)]);
-  for(let i=0; i < Math.max(1,counts.length); i+=8){
-    page(spec.summary,deliveryTable(['مدیوم',label],[...(i ? [] : summary),...counts.slice(i,i+8)]));
+  const cards = [[publisher ? 'کل پابلیشرهای دارای نمایش' : 'کل محتواها',result.count]];
+  if(publisher) cards.push(['پابلیشرهای اختصاصی',result.dedicated]);
+  cards.push(...result.mediums.map(([medium,count]) => [label + ' · ' + medium,count]));
+  for(let i=0; i<cards.length; i+=12){
+    const batch = cards.slice(i,i+12);
+    page(spec.summary,kpiGrid(batch.length,batch.map(([name,value]) => `<div class="kpi-t">
+      ${metricIcon({id:s.type,dflt:publisher ? 'audience' : 'items'})}<div class="kpi-l">${esc(name)}</div>
+      <div class="kpi-v">${fa(value)}</div></div>`).join('')));
   }
-  const headings = publisher ? ['پابلیشر اختصاصی'] : ['متن تبلیغ','مدیوم'];
-  headings.push('نمایش','کلیک','CTR');
-  for(let i=0; i < result.details.length; i+=8){
-    page(spec.detail,deliveryTable(headings,result.details.slice(i,i+8).map(r =>
-      [r.name,...(publisher ? [] : [r.medium]),fa(r.impressions),fa(r.clicks),r.impressions ? fa(100*r.clicks/r.impressions,2) + '٪' : '—'])));
+  const keys = selectedDeliveryColumns(s), columns = deliveryColumns(s);
+  const headings = keys.map(key => columns[key]);
+  function cell(r,key){
+    if(key === 'name' || key === 'medium') return r[key];
+    if(key === 'ctr') return r.impressions ? fa(100*r.clicks/r.impressions,2) + '٪' : '—';
+    if(key === 'cpc') return r.clicks ? fa(r.cost/r.clicks) : '—';
+    if(key === 'cost_per_goal') return r.goal ? fa(r.cost/r.goal) : '—';
+    return fa(r[key]);
+  }
+  if(!keys.length){
+    page(spec.detail,'<div class="s-empty">ستونی برای جدول انتخاب نشده است.</div>');
+    return pages;
+  }
+  const step = publisher ? Math.max(result.details.length,1) : 8;
+  for(let i=0; i < result.details.length; i+=step){
+    const table = deliveryTable(headings,result.details.slice(i,i+step).map(r => keys.map(key => cell(r,key))));
+    page(spec.detail,publisher ? `<div class="publisher-list" tabindex="0" role="region" aria-label="فهرست پابلیشرهای اختصاصی">${table}</div>` : table);
   }
   if(!result.details.length) page(spec.detail,'<div class="s-empty">برای این انتخاب داده‌ای ثبت نشده است.</div>');
   return pages;
@@ -3055,7 +3074,9 @@ function renderSettings(R){
           ${tb.headers.map((h, ci) => ci === +s.file.labelCol ? '' : `<label class="check"><input type="checkbox" data-s="${i}" data-fval="${ci}" ${(s.file.valueCols || []).includes(ci) ? 'checked' : ''}>${esc(h)}</label>`).join('')}
         </div></div>` : ''}
       </div>` : ''}`;
-    const mets = isMockup(s) || ['cover', 'text', 'campaigns', 'section', 'ranking', 'findings'].includes(s.type) || fileSrc ? '' : `
+    const mets = Object.hasOwn(deliveryReports,s.type) ? `<div class="field"><span>ستون‌های جدول جزئیات</span><div class="metric-checks">
+      ${Object.entries(deliveryColumns(s)).map(([key,title]) => `<label class="check"><input type="checkbox" data-s="${i}" data-delivery-column="${key}" ${selectedDeliveryColumns(s).includes(key) ? 'checked' : ''}>${esc(title)}</label>`).join('')}
+      </div></div>` : isMockup(s) || ['cover', 'text', 'campaigns', 'section', 'ranking', 'findings'].includes(s.type) || fileSrc ? '' : `
       <div class="field"><span>متریک‌ها${s.type === 'chart' ? ' (نمودار: دو تای اول؛ دایره‌ای: فقط اولی)' : ''}</span><div class="metric-checks">
         ${usable.filter(m => !m.extra).map(metBox).join('')}
       </div></div>
@@ -3588,6 +3609,10 @@ function wireSettings(R){
     const el = e.target;
     if(el.dataset.s === undefined || el.dataset.camp !== undefined || el.dataset.pscope !== undefined) return;
     const s = cfg.slides[+el.dataset.s];
+    if(el.dataset.deliveryColumn){
+      s.deliveryColumns = $$('input[data-delivery-column]:checked',el.closest('.metric-checks')).map(input => input.dataset.deliveryColumn);
+      saveCfg(); return;
+    }
     if(el.dataset.briefScope){
       s.scopeVisible = {...s.scopeVisible, [el.dataset.briefScope]:el.checked};
     }else if(el.dataset.metric){
@@ -4092,11 +4117,26 @@ async function exportPdf(){
   if(!slides.length) return;
   const box = $('#printDeck');
   box.innerHTML = '';
-  slides.forEach(sl => {
+  function appendPage(sl){
     const page = document.createElement('div');
     page.className = 'p-page';
+    const number = sl.querySelector('.s-num');
+    if(number) number.textContent = fa(box.children.length + 1).padStart(2,'۰');
     page.appendChild(sl);
     box.appendChild(page);
+  }
+  slides.forEach(sl => {
+    const list = sl.querySelector('.publisher-list');
+    if(!list){ appendPage(sl); return; }
+    const table = list.querySelector('table');
+    const rows = Array.from(table.tBodies[0].rows);
+    list.replaceWith(table);
+    table.tBodies[0].replaceChildren();
+    for(let i=0; i<rows.length; i+=8){
+      const copy = sl.cloneNode(true);
+      copy.querySelector('tbody').append(...rows.slice(i,i+8));
+      appendPage(copy);
+    }
   });
   const title = document.title;
   document.title = fileBase();
@@ -4188,6 +4228,11 @@ async function exportHtml(){
       library = await res.text();
     }
     for(const [i,slide] of slides.entries()){
+      if(slide.querySelector('.publisher-list')){
+        // Keep this table readable and scrollable even in script-free file previews.
+        pictures.push(`<div class="publisher-preview">${slide.outerHTML}</div>`);
+        continue;
+      }
       const src = await slidePicture(slide,taraFont);
       const label = slide.querySelector('h2,h1')?.textContent || '';
       pictures.push(`<img width="1280" height="${slide.classList.contains('has-annotation') ? 840 : 720}" src="${src}" alt="اسلاید ${fa(i+1)} — ${esc(label)}">`);
@@ -4249,6 +4294,13 @@ ${taraViewerCss}
 /* Images are the default, including local file previews which disable JavaScript. */
 .picture-deck{margin:0 auto;width:100%;max-width:1280px}
 .picture-deck img{display:block;width:100%;height:auto;margin:0 auto 8px}
+.publisher-preview .slide{position:relative;width:auto;height:auto;min-height:0;padding:16px;transform:none!important}
+.publisher-preview :is(.slide-surface,.s-head,.s-body,.s-foot,.slide-annotation){position:relative;inset:auto;width:auto;height:auto}
+.publisher-preview .publisher-list{height:auto;max-height:min(65vh,470px);margin:14px 0}
+.publisher-preview .s-table{min-width:540px}
+.publisher-preview .s-logo-btn img{width:auto;height:44px}
+.brief-viewer .publisher-list{max-height:65vh}
+@media screen and (max-width:760px){.story-content .publisher-list{height:auto;max-height:min(60dvh,430px)}}
 html:not(.live-deck),html:not(.live-deck) body{height:auto;overflow:auto}
 html:not(.live-deck) .x-nav,html:not(.live-deck) .x-deck,.live-deck .picture-deck{display:none}
 @media print{.picture-deck img{margin:0;break-after:page}}

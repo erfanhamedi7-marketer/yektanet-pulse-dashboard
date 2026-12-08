@@ -294,6 +294,8 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
 
 ## 6. `slides.html` (weekly slide deck)
 
+Delivery summaries use the campaign KPI grid. Each delivery slide stores its own detail columns. Exclude domain names containing a .com suffix and com-prefixed package names from publisher details after counting unique IDs. The publisher list scrolls in the deck and standalone HTML, including script-free previews. PDF export paginates it.
+
 Appliance City slides read `Publishers - Total` and `Items - Total`. Count unique publisher IDs with positive impressions and unique ad IDs. Dedicated publisher detail includes all flagged rows, including clicks on zero-impression rows. Group creative performance by text and medium. Each template can rename publisher `medium` and creative `campaign_type` independently. Detail pages are generated when rendering and included in presentation and exports.
 
 ### 6.1 Engine and data
