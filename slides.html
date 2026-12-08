@@ -331,11 +331,17 @@
   .brief-sheet .s-table .tot td{background:#f2f2f2}
   .brief-sheet .s-body{top:147px}
   .brief-overview .s-body{top:260px}
-  .brief-hero{position:absolute;inset:0 0 auto;min-height:228px;background:#323232;color:white;display:flex;align-items:center;justify-content:space-between;padding:32px 64px;gap:32px;isolation:isolate;overflow:hidden}
+  .brief-hero{position:absolute;inset:0 0 auto;background:#323232;color:white;padding:22px 64px 18px;isolation:isolate;overflow:hidden}
   .brief-hero::before{content:'';position:absolute;z-index:-1;left:-42px;top:-150px;width:420px;height:420px;background:var(--brief-accent);opacity:.13;clip-path:polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%)}
   .brief-hero span{color:var(--brief-accent);font-weight:700}
   .brief-hero h1{margin:6px 0;font-size:44px;line-height:1.28}
-  .brief-hero .s-logo-btn{background:white;border-radius:12px;padding:12px;height:auto}
+  .brief-logos{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #626262;margin-top:15px;padding-top:10px}
+  .brief-logo-box{display:grid;place-items:center;min-width:154px;height:59px;padding:8px 26px;background:#fff;border-radius:14px}
+  .brief-logo-box img{width:132px;height:44px;object-fit:contain}
+  .brief-logo-box .s-initial{width:44px;height:44px}
+  .brief-logo-box.yektanet{background:#fed813}
+  .brief-logo-box.yektanet img{width:100px;height:35px}
+  .brief-scope:only-child{grid-column:1/-1}
   .brief-content h2,.brief-content h3{margin:0 0 12px}
   .brief-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
   .brief-kpis>div{background:#f7f7f7;border:1px solid #dedede;border-radius:12px;padding:12px 18px;font-size:15px}
@@ -2013,6 +2019,7 @@ function briefShareChart(groups, id, def){
   return `<article class="brief-chart"><h3>سهم از ${esc(def.label)}</h3><div><i style="background:conic-gradient(${esc(stops.join(','))})"></i><ul>${slices.map((g,i) =>
     `<li><b style="background:${esc(colors[i])}"></b>${esc(g.name)} <strong>${fa(100*g.value/total,1)}٪</strong></li>`).join('')}</ul></div></article>`;
 }
+const briefScopes = [{id:'display',title:'کمپین‌های غیرارسالی'}, {id:'messages',title:'کمپین‌های ارسالی'}];
 function renderBrief(R,s,num){
   const d = dataFor(s), defs = defsById(R);
   const overview = s.type === 'briefOverview';
@@ -2029,13 +2036,20 @@ function renderBrief(R,s,num){
       if(!scope.has(medium)) scope.set(medium,new Set());
       scope.get(medium).add(row.campaign);
     }
-    detail = scopes.map((scope,i) => `<article class="brief-scope"><h3>کمپین‌های ${i ? 'ارسالی' : 'غیرارسالی'}</h3>${Array.from(scope,([medium,keys]) =>
-      `<p>${esc(medium)} <b>${fa(keys.size)} کمپین</b></p>`).join('') || '<p>بدون کمپین در این بازه</p>'}</article>`).join('');
+    detail = briefScopes.map(({id,title},i) => {
+      if(s.scopeVisible?.[id] === false) return '';
+      const prefix = 'scope:' + id;
+      const rows = Array.from(scopes[i],([medium,keys]) =>
+        `<p>${E(prefix+':name:'+medium,esc(medium),'نام مدیوم','span')}${E('v:'+prefix+':'+medium,fa(keys.size)+' کمپین','','b')}</p>`).join('');
+      return `<article class="brief-scope">${E(prefix+':title',title,'عنوان بخش','h3')}${rows || E(prefix+':empty','بدون کمپین در این بازه','','p')}</article>`;
+    }).join('');
   }else if(s.type === 'briefShares'){
     const groups = groupRows(R,d.rows,s.dim).groups;
     detail = [s.shareFirst || 'cost',s.shareSecond || 'clicks'].filter(id => defs[id]?.ok).map(id => briefShareChart(groups,id,defs[id])).join('');
   }else detail = slideTableHtml(R,s);
-  const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${esc(periodOf(d))}</div><div class="s-logo-btn" data-logo>${logoHtml(R)}</div></header>` : slideHead(R,s,periodOf(d));
+  const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${esc(periodOf(d))}</div>
+    <div class="brief-logos"><div class="brief-logo-box s-logo-btn" data-logo title="تغییر لوگوی مشتری">${logoHtml(R)}</div>
+    <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,periodOf(d));
   return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? '' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R,num)}</section>`;
 }
 function renderSlide(R, s, num){
@@ -2585,6 +2599,8 @@ function renderDeck(R){
 function fitSlideText(slide){
   const content = slide.querySelector('.brief-content');
   if(content){
+    const hero = slide.querySelector('.brief-hero');
+    if(hero) content.parentElement.style.top = (hero.offsetHeight + 20) + 'px';
     content.style.zoom = '';
     const ratio = Math.min(content.parentElement.clientHeight / content.offsetHeight,content.clientWidth / content.scrollWidth);
     if(ratio < 1) content.style.zoom = ratio;
@@ -2980,6 +2996,7 @@ function renderSettings(R){
         ${s.type === 'cover' ? '<p class="hint">عنوان، برچسب و لوگوی جلد از بخش «عنوان و ظاهر» بالا میاد؛ روی خود اسلاید هم قابل ویرایشه.</p>'
           : `<div class="row"><div class="field"><span>عنوان اسلاید</span><input class="inp" data-s="${i}" data-prop="title" value="${esc(s.title)}"></div>${dims}${level}${ctype}${rows}${tcol}${cols}</div>`}
         ${s.type === 'briefShares' ? `<div class="row">${['shareFirst','shareSecond'].map((key,j) => `<label class="field"><span>شاخص نمودار سهم ${fa(j+1)}</span><select class="inp" data-s="${i}" data-prop="${key}">${defs.filter(m => m.ok && !m.pct && !m.formula && (['cost','impressions','clicks','sessions','actions','installs'].includes(m.id) || m.id.startsWith('x:'))).map(m => `<option value="${esc(m.id)}" ${m.id === (s[key] || ['cost','clicks'][j]) ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
+        ${s.type === 'briefOverview' ? `<div class="field"><span>بخش‌های قابل نمایش در نمای کلی</span><div class="metric-checks">${briefScopes.map(({id,title}) => `<label class="check"><input type="checkbox" data-s="${i}" data-brief-scope="${id}" ${s.scopeVisible?.[id] !== false ? 'checked' : ''}>${esc(title)}</label>`).join('')}</div><p class="hint">برای تغییر عنوان، نام مدیوم یا تعداد کمپین، در حالت ویرایش روی متن آن کلیک کن.</p></div>` : ''}
         ${s.segment ? '<p class="hint">تفکیک ارسالی و غیرارسالی از نام و نوع کمپین انجام می‌شود. برای تعیین کمپین‌های این بخش، انتخاب دستی را فعال کن.</p>' : ''}
         ${isMockup(s) ? mockUpload(s) : ''}${srcBlock}${mets}${camps}
         ${slideGroupsOf().length ? `<div class="field"><span>گروه اسلاید${slideGroupOf(s) ? ' — فیلترهای گروه برای این اسلاید اعمال می‌شن مگه اینکه خود اسلاید تنظیم خودش رو داشته باشه' : ''}</span>
@@ -3446,7 +3463,9 @@ function wireSettings(R){
     const el = e.target;
     if(el.dataset.s === undefined || el.dataset.camp !== undefined || el.dataset.pscope !== undefined) return;
     const s = cfg.slides[+el.dataset.s];
-    if(el.dataset.metric){
+    if(el.dataset.briefScope){
+      s.scopeVisible = {...s.scopeVisible, [el.dataset.briefScope]:el.checked};
+    }else if(el.dataset.metric){
       const set = new Set(s.metrics || []);
       el.checked ? set.add(el.dataset.metric) : set.delete(el.dataset.metric);
       // Keep the order of the metric list, which is the order on the slide.
@@ -4079,7 +4098,11 @@ html,body{margin:0;background:#F2EDE1;}
   .brief-viewer .brief-sheet:has(.brief-content,.s-body>.s-table) .s-body{overflow-x:auto;margin:14px 0}
   .brief-viewer .brief-sheet .brief-content,.brief-viewer .brief-sheet .s-table{zoom:1!important}
   .brief-viewer .brief-sheet .s-table{min-width:560px}
-  .brief-viewer .brief-hero{padding:18px;min-height:0;flex-wrap:wrap}
+  .brief-viewer .brief-hero{padding:18px}
+  .brief-viewer .brief-overview .s-body{top:auto!important}
+  .brief-viewer .brief-logo-box{min-width:0;width:min(134px,45%);height:56px;padding:8px 12px}
+  .brief-viewer .brief-logo-box img{width:min(100%,110px);height:32px}
+  .brief-viewer .brief-logo-box.yektanet img{width:min(100%,80px);height:27px}
   .brief-viewer .brief-hero h1{font-size:28px}
   .brief-viewer .brief-sheet .s-titles h2{font-size:22px}
   .brief-viewer .brief-pair{grid-template-columns:1fr}
