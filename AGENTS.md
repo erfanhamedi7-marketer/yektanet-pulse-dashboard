@@ -338,6 +338,7 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
   native, cafe/cb…) → else «سایر». Only Firouzeh/Tara/Technopay/Agah sheets have `Campaign Type`.
 
 ### 6.3 Slides
+- The brief header uses the reference IRANSansX faces, two editable title lines and a display-only trim of the client logo. Embed its font sheet in standalone exports.
 - The brief overview pairs the editable client logo with the fixed Yektanet artwork. Its two campaign panels default to visible. Optional per-slide `scopeVisible` flags control the panels, and inline edits use the existing template and period keys.
 - The Shahrfarsh skin (`brief`) uses four editable slides and a scrolling HTML export. Each template keeps its ordinary and brief slide lists separately. Both use the same report preferences. A slide or group campaign selection overrides automatic message/display segmentation.
 - Types: `cover`, `campaigns` (campaign-type tiles, no numbers; `level` medium | campaign), `kpis` (cards;
