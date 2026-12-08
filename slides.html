@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Weekly Slides</title>
 <link rel="stylesheet" href="/tara-report-font.css" id="taraFont">
-<link rel="stylesheet" href="/brief-header-font.css" id="briefFont">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -332,21 +331,19 @@
   .brief-sheet .s-table .tot td{background:#f2f2f2}
   .brief-sheet .s-body{top:147px}
   .brief-overview .s-body{top:260px}
-  .brief-hero{position:absolute;inset:0 0 auto;background:#323232;color:#fff;padding:38px 44px 28px;isolation:isolate;overflow:hidden;font:400 15px/1.8 BriefIRANSansX,Tahoma,sans-serif}
-  .brief-hero::before,.brief-hero::after{content:'';position:absolute;z-index:-1;background:#fed813;pointer-events:none;clip-path:polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%)}
-  .brief-hero::before{left:-75px;top:-160px;width:450px;height:450px;opacity:.08}
-  .brief-hero::after{left:-28px;top:-104px;width:326px;height:326px;opacity:.12}
-  .brief-hero .brief-eyebrow{margin:0;color:#fed813;font-weight:700;font-size:14px}
-  .brief-hero h1{margin:10px 0 14px;font-size:64px;font-weight:800;line-height:1.27;letter-spacing:normal;color:#fff}
-  .brief-title-line{display:block}
-  .brief-period{margin:0;color:#f2f2f2;font-weight:600;font-size:17px}
-  .brief-logos{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #626262;margin-top:27px;padding-top:20px}
-  .brief-hero .brief-logo-box{display:grid;place-items:center;min-width:154px;height:76px;padding:12px 26px;background:#fff;border-radius:14px}
-  .brief-hero .brief-client-logo{width:184px;padding:4px 8px;min-width:0}
-  .brief-client-logo img{width:100%;height:68px;object-fit:contain}
+  .brief-hero{position:absolute;inset:0 0 auto;background:#323232;color:white;padding:22px 64px 18px;isolation:isolate;overflow:hidden}
+  .brief-hero::before{content:'';position:absolute;z-index:-1;left:-42px;top:-150px;width:420px;height:420px;background:var(--brief-accent);opacity:.13;clip-path:polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%)}
+  .brief-hero span{color:#fed813;font-weight:700}
+  .brief-hero h1{color:#fed813;margin:6px 0;font-size:44px;line-height:1.28}
+  .brief-logos{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #626262;margin-top:15px;padding-top:10px}
+  .brief-logo-box{display:grid;place-items:center;min-width:154px;height:59px;padding:8px 26px;background:#fff;border-radius:14px}
+  .brief-logo-box img{width:132px;height:44px;object-fit:contain}
+  .brief-logo-box .s-initial{width:44px;height:44px}
+  .brief-hero .brief-client-logo{display:grid;place-items:center;width:184px;height:76px;padding:4px 8px;min-width:0}
+  .brief-client-logo img{width:100%;height:68px}
   .brief-client-logo .s-initial{width:62px;height:62px}
-  .brief-hero .brief-logo-box.yektanet{background:#fed813}
-  .brief-logo-box.yektanet img{width:100px;height:35px;object-fit:contain}
+  .brief-logo-box.yektanet{background:#fed813}
+  .brief-logo-box.yektanet img{width:100px;height:35px}
   .brief-scope:only-child{grid-column:1/-1}
   .brief-content h2,.brief-content h3{margin:0 0 12px}
   .brief-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
@@ -1045,6 +1042,7 @@ function logoHtml(R, cls){
 function cardLogo(R){
   return R.logo ? `<img src="${esc(R.logo)}" alt="">` : esc(R.title.charAt(0));
 }
+
 // Fit the artwork inside the overview badge even when an uploaded file includes a large white margin.
 // The original logo is still used by the report settings and the other slides.
 async function fitBriefLogo(img){
@@ -2079,8 +2077,7 @@ function renderBrief(R,s,num){
     const groups = groupRows(R,d.rows,s.dim).groups;
     detail = [s.shareFirst || 'cost',s.shareSecond || 'clicks'].filter(id => defs[id]?.ok).map(id => briefShareChart(groups,id,defs[id])).join('');
   }else detail = slideTableHtml(R,s);
-  const head = overview ? `<header class="brief-hero">${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','p','brief-eyebrow')}
-    <h1>${E('title',esc(S.cfg.title),'عنوان گزارش','span','brief-title-line')} ${E('client',esc(R.title),'نام مشتری','span','brief-title-line')}</h1><p class="brief-period">${esc(periodOf(d)) || '&nbsp;'}</p>
+  const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${esc(periodOf(d))}</div>
     <div class="brief-logos"><div class="brief-logo-box brief-client-logo s-logo-btn" data-logo title="تغییر لوگوی مشتری">${logoHtml(R)}</div>
     <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,periodOf(d));
   return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? '' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R,num)}</section>`;
@@ -2624,10 +2621,7 @@ function renderDeck(R){
   });
   fitFrames();
   $$('#deck .slide').forEach(fitSlideText);
-  if($('#deck .brief-hero')){
-    $$('#deck .brief-client-logo img').forEach(img => { img.briefReady = fitBriefLogo(img); });
-    document.fonts.ready.then(() => $$('#deck .brief-overview').forEach(fitSlideText));
-  }
+  $$('#deck .brief-client-logo img').forEach(img => { img.briefReady = fitBriefLogo(img); });
   wireDeck(R);
 }
 
@@ -4078,11 +4072,6 @@ async function exportHtml(){
       if(!res.ok) throw Error();
       return res.text();
     }));
-    if(slides.some(sl => sl.querySelector('.brief-hero'))){
-      const font = await fetch($('#briefFont').href);
-      if(!font.ok) throw Error();
-      taraFont += await font.text();
-    }
     const images = slides.flatMap(sl => $$('img[src]', sl)).filter(img => !img.src.startsWith('data:'));
     const sources = new Map(await Promise.all([...new Set(images.map(img => img.src))].map(async src => {
       const res = await fetch(src);
@@ -4134,36 +4123,21 @@ html,body{margin:0;background:#F2EDE1;}
 .brief-viewer .x-nav{position:sticky;top:0;z-index:2;background:white;justify-content:flex-start;overflow-x:auto}
 .brief-viewer .x-nav a{color:#323232;white-space:nowrap;text-decoration:none;padding:4px 10px}
 .brief-viewer .x-frame{margin-bottom:20px;scroll-margin-top:72px}
-@media screen{
-  .brief-viewer .x-frame:has(>.brief-overview){box-sizing:border-box;border:1px solid #dedede;border-radius:24px;margin-inline:auto}
-}
-@media screen and (min-width:761px){
-  .brief-viewer .x-frame:has(>.brief-overview){width:min(1120px,calc(100vw - 72px));height:auto;aspect-ratio:auto;margin-inline:auto;border-radius:24px}
-  .brief-viewer .x-frame>.brief-overview{position:relative;width:100%;height:auto;padding:0;transform:none!important}
-  .brief-viewer .brief-overview :is(.slide-surface,.brief-hero,.s-body,.s-foot,.slide-annotation){position:relative;inset:auto!important;height:auto}
-  .brief-viewer .brief-overview .s-body{margin:23px 42px}
-  .brief-viewer .brief-overview .brief-content{zoom:1!important}
-  .brief-viewer .brief-overview .s-foot{padding-block:12px}
-  .brief-viewer .brief-hero h1{font-size:clamp(36px,5vw,64px)}
-}
 @media screen and (max-width:760px){
-  .brief-viewer .x-frame:has(>.brief-overview){width:calc(100vw - 28px)}
   .brief-viewer .x-frame:has(.brief-content,.s-body>.s-table){height:auto;aspect-ratio:auto}
   .brief-viewer .x-frame:has(.brief-content,.s-body>.s-table) .slide{position:relative;width:100%;height:auto;padding:16px;transform:none!important}
   .brief-viewer .brief-sheet:has(.brief-content,.s-body>.s-table) :is(.slide-surface,.s-body,.s-foot,.brief-hero,.slide-annotation){position:relative;inset:auto;height:auto}
   .brief-viewer .brief-sheet:has(.brief-content,.s-body>.s-table) .s-body{overflow-x:auto;margin:14px 0}
   .brief-viewer .brief-sheet .brief-content,.brief-viewer .brief-sheet .s-table{zoom:1!important}
   .brief-viewer .brief-sheet .s-table{min-width:560px}
-  .brief-viewer .x-frame:has(>.brief-overview) .slide.brief-overview{padding:0}
-  .brief-viewer .brief-overview .brief-content{padding-inline:16px}
-  .brief-viewer .brief-hero{padding:24px 18px 18px}
+  .brief-viewer .brief-hero{padding:18px}
   .brief-viewer .brief-overview .s-body{top:auto!important}
   .brief-viewer .brief-logo-box{min-width:0;width:min(134px,45%);height:56px;padding:8px 12px}
   .brief-viewer .brief-logo-box img{width:min(100%,110px);height:32px}
   .brief-viewer .brief-client-logo{padding:3px 6px}
   .brief-viewer .brief-client-logo img{width:100%;height:50px}
   .brief-viewer .brief-logo-box.yektanet img{width:min(100%,80px);height:27px}
-  .brief-viewer .brief-hero h1{font-size:clamp(36px,5vw,64px)}
+  .brief-viewer .brief-hero h1{font-size:28px}
   .brief-viewer .brief-sheet .s-titles h2{font-size:22px}
   .brief-viewer .brief-pair{grid-template-columns:1fr}
   .brief-viewer .brief-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
