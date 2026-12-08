@@ -333,8 +333,8 @@
   .brief-overview .s-body{top:260px}
   .brief-hero{position:absolute;inset:0 0 auto;background:#323232;color:white;padding:22px 64px 18px;isolation:isolate;overflow:hidden}
   .brief-hero::before{content:'';position:absolute;z-index:-1;left:-42px;top:-150px;width:420px;height:420px;background:var(--brief-accent);opacity:.13;clip-path:polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%)}
-  .brief-hero span{color:#fed813;font-weight:700}
-  .brief-hero h1{color:#fed813;margin:6px 0;font-size:44px;line-height:1.28}
+  .brief-hero .brief-kicker{color:#fed813;font-weight:700}
+  .brief-hero h1{color:#fff;margin:6px 0;font-size:44px;line-height:1.28}
   .brief-logos{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #626262;margin-top:15px;padding-top:10px}
   .brief-logo-box{display:grid;place-items:center;min-width:154px;height:59px;padding:8px 26px;background:#fff;border-radius:14px}
   .brief-logo-box img{width:132px;height:44px;object-fit:contain}
@@ -2077,7 +2077,7 @@ function renderBrief(R,s,num){
     const groups = groupRows(R,d.rows,s.dim).groups;
     detail = [s.shareFirst || 'cost',s.shareSecond || 'clicks'].filter(id => defs[id]?.ok).map(id => briefShareChart(groups,id,defs[id])).join('');
   }else detail = slideTableHtml(R,s);
-  const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${esc(periodOf(d))}</div>
+  const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span','brief-kicker')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${esc(periodOf(d))}</div>
     <div class="brief-logos"><div class="brief-logo-box brief-client-logo s-logo-btn" data-logo title="تغییر لوگوی مشتری">${logoHtml(R)}</div>
     <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,periodOf(d));
   return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? '' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R,num)}</section>`;
