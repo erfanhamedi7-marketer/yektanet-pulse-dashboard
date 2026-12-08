@@ -338,6 +338,7 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
   native, cafe/cb…) → else «سایر». Only Firouzeh/Tara/Technopay/Agah sheets have `Campaign Type`.
 
 ### 6.3 Slides
+- The Shahrfarsh skin (`brief`) uses four editable slides and a scrolling HTML export. Each template keeps its ordinary and brief slide lists separately. Both use the same report preferences. A slide or group campaign selection overrides automatic message/display segmentation.
 - Types: `cover`, `campaigns` (campaign-type tiles, no numbers; `level` medium | campaign), `kpis` (cards;
   up to 8 normal, 9–10 five columns, 11+ three compact rows), `chart` (`combo | bar | hbar | line | doughnut`,
   first two metrics), `table` (dimension + metric columns, `maxRows`, optional `typeCol` for campaign tables,
