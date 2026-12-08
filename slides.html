@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="/auth.js"></script>
+<script src="/lib/delivery-report.js"></script>
 <script id="chartLibrary" src="/lib/chartjs/chart.umd.min.js"></script>
 <style>
   :root{
@@ -1334,11 +1335,19 @@ function briefSlides(R){
 // Both layouts share report preferences. Keep each template's slide order and overrides on either side of a skin switch.
 function syncBriefLayout(R, cfg){
   const brief = S.skin === 'brief';
-  if(brief === !!cfg.briefActive) return;
-  const previous = cfg.slides;
-  cfg.slides = cfg.alternateSlides || (brief ? briefSlides(R) : defaultSlides(R));
-  cfg.alternateSlides = previous;
-  cfg.briefActive = brief;
+  if(brief !== !!cfg.briefActive){
+    const previous = cfg.slides;
+    cfg.slides = cfg.alternateSlides || (brief ? briefSlides(R) : defaultSlides(R));
+    cfg.alternateSlides = previous;
+    cfg.briefActive = brief;
+  }
+  const layout = brief ? 'deliveryAddedBrief' : 'deliveryAdded';
+  if(R.id === 'appliance-city' && !cfg[layout]){
+    for(const type of Object.keys(deliveryReports)){
+      if(!cfg.slides.some(s => s.type === type)) cfg.slides.push(newSlide(R,type,'delivery-' + type));
+    }
+    cfg[layout] = true;
+  }
 }
 function isMessageCampaign(R, row){
   const description = [row.raw, row.campaignLabel, S.cfg.types?.[row.campaign], sheetType(R,row.campaign), S.cfg.mediums?.[row.campaign]].join(' ');
@@ -1369,12 +1378,15 @@ function taraBlackFridayTemplate(R){
   return template ? store.get(cfgKeyOf(tara, template.id), null) : null;
 }
 const SLIDE_TYPES = {
+  publishers:'گزارش پابلیشر', items:'گزارش محتوا',
   briefOverview:'نمای کلی یک‌صفحه‌ای', briefShares:'شاخص‌ها و سهم مدیوم‌ها', briefTable:'شاخص‌ها و جدول',
   ranking:'رتبه‌بندی مدیوم‌ها', findings:'جمع‌بندی کمپین',
   desktop:'اسکرین‌شات دسکتاپ', mobile:'اسکرین‌شات موبایل',
   cover:'جلد', campaigns:'کمپین‌های اجرا شده (نوع کمپین‌ها)', kpis:'آمار کلی (کارت‌ها)', chart:'نمودار', table:'جدول مقایسه', text:'متن / تحلیل', section:'جداکننده'
 };
 const ADD_SLIDES = ['chart', 'table', 'kpis', 'campaigns', 'text', 'section', 'desktop', 'mobile'];
+const deliveryPart = R => R.parts.find(part => part.id === 'appliance-city');
+const addSlideTypes = R => deliveryPart(R) ? [...ADD_SLIDES,...Object.keys(deliveryReports)] : ADD_SLIDES;
 const isMockup = s => s.type === 'desktop' || s.type === 'mobile';
 const CHART_TYPES = {combo:'ستونی + خطی', bar:'ستونی', hbar:'ستونی افقی', line:'خطی', doughnut:'دایره‌ای'};
 const LIST_LEVELS = {medium:'نوع کمپین', campaign:'اسم کمپین‌ها'};
@@ -1541,7 +1553,7 @@ function computeData(R, sel, only, per){
   const days = daysBetween(win.from, win.to);
   const prev = {from:addDays(win.from, -days), to:addDays(win.from, -1)};
   const excluded = excludedIn(per, win);
-  const skip = new Set(excluded), skipPrev = new Set(excluded.map(d => addDays(d, -days)));
+  const skipPrev = new Set(excluded.map(d => addDays(d, -days)));
   // A campaign may use its own date window from report settings. Rows are
   // loaded across the available sheet range, then each campaign gets either
   // that override or the report/slide window. Comparison uses the matching
@@ -1559,16 +1571,18 @@ function computeData(R, sel, only, per){
     const from = override.from || win.from, to = override.to || win.to;
     return from <= to ? {from, to} : {from:to, to:from};
   };
-  const rows = sourceRows.filter(r => {
+  const includesCurrent = r => {
     const w = campaignWin(r);
-    return r.date >= w.from && r.date <= w.to && (periodOf(r) ? true : !skip.has(r.date));
-  });
+    const end = r.end || r.date;
+    return r.date >= w.from && end <= w.to && (periodOf(r) || !excluded.some(d => d >= r.date && d <= end));
+  };
+  const rows = sourceRows.filter(includesCurrent);
   const prevRows = sourceRows.filter(r => {
     const w = campaignWin(r), n = daysBetween(w.from, w.to);
     const from = addDays(w.from, -n), to = addDays(w.from, -1);
     return r.date >= from && r.date <= to && (periodOf(r) ? true : !skipPrev.has(r.date));
   });
-  return {win, prev, days, rows, prevRows, excluded, t:totals(rows), pt:prevRows.length ? totals(prevRows) : null};
+  return {win, prev, days, rows, prevRows, excluded, includesCurrent, t:totals(rows), pt:prevRows.length ? totals(prevRows) : null};
 }
 // A slide of a merged report may show only some of its parts (Arzplus web
 // alone); a part since removed from the report no longer counts.
@@ -2082,6 +2096,53 @@ function renderBrief(R,s,num){
     <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,periodOf(d));
   return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? '' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R,num)}</section>`;
 }
+function deliveryTable(headers, rows){
+  return '<table class="s-table dense"><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') +
+    '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+}
+function deliveryPages(R,s,first){
+  const spec = deliveryReports[s.type], source = R.delivery?.[s.type], part = deliveryPart(R);
+  const publisher = s.type === 'publishers', data = baseSlideData(s);
+  const pages = [];
+  function page(label,body){
+    pages.push(`<section class="slide">${slideHead(R,s,[label,periodOf(data)].filter(Boolean).join(' · '))}
+      <div class="s-body">${body}</div>${slideFoot(R,first + pages.length)}</section>`);
+  }
+  if(!source || source.error){
+    page(spec.summary,'<div class="s-empty">خواندن تب ' + esc(spec.tab) + ' ناموفق بود. ' + esc(source?.error || '') + '</div>');
+    return pages;
+  }
+  const eff = effectiveOf(s), selection = slideSelection(R,eff), parts = slideParts(R,s);
+  const today = core.todayStr();
+  const rows = (!parts || parts.includes(part.id)) && data.win ? source.rows.flatMap(row => {
+    const campaign = pkey(R,part,row.campaign);
+    if(!row.date || row.end >= today || row.end < row.date || (selection !== 'ALL' && !selection.has(campaign))) return [];
+    const scoped = {...row,campaign};
+    return data.includesCurrent(scoped) ? [scoped] : [];
+  }) : [];
+  if(!rows.length){
+    const days = source.rows.map(r => r.date).filter(Boolean).sort();
+    const available = days.length ? ' · بازهٔ داده‌های تب ' + periodLabel(days[0],days[days.length-1]) : '';
+    page(spec.summary,'<div class="s-empty">برای بازه و کمپین‌های انتخاب‌شده داده‌ای ثبت نشده است.' + esc(available) + '</div>');
+    return pages;
+  }
+  const result = summarizeDelivery(rows,publisher,row => S.cfg.deliveryNames?.[s.type + ':' + row.medium] || row.medium);
+  const label = publisher ? 'تعداد پابلیشر' : 'تعداد محتوا';
+  const summary = [['کل',fa(result.count)]];
+  if(publisher) summary.push(['پابلیشر اختصاصی',fa(result.dedicated)]);
+  const counts = result.mediums.map(([medium,count]) => [medium,fa(count)]);
+  for(let i=0; i < Math.max(1,counts.length); i+=8){
+    page(spec.summary,deliveryTable(['مدیوم',label],[...(i ? [] : summary),...counts.slice(i,i+8)]));
+  }
+  const headings = publisher ? ['پابلیشر اختصاصی'] : ['متن تبلیغ','مدیوم'];
+  headings.push('نمایش','کلیک','CTR');
+  for(let i=0; i < result.details.length; i+=8){
+    page(spec.detail,deliveryTable(headings,result.details.slice(i,i+8).map(r =>
+      [r.name,...(publisher ? [] : [r.medium]),fa(r.impressions),fa(r.clicks),r.impressions ? fa(100*r.clicks/r.impressions,2) + '٪' : '—'])));
+  }
+  if(!result.details.length) page(spec.detail,'<div class="s-empty">برای این انتخاب داده‌ای ثبت نشده است.</div>');
+  return pages;
+}
 function renderSlide(R, s, num){
   switch(s.type){
     case 'briefOverview': case 'briefShares': case 'briefTable': return renderBrief(R,s,num);
@@ -2314,7 +2375,15 @@ async function openReport(R, view){
       if(S.report !== R) return;
     }
     // The report inherits campaign types from the source's active template.
-    await Promise.all([R.id, ...sources.map(p => p.id)].map(id => remoteLoad(id + '|')));
+    const delivery = deliveryPart(R);
+    await Promise.all([
+      ...[R.id, ...sources.map(p => p.id)].map(id => remoteLoad(id + '|')),
+      ...(delivery ? Object.keys(deliveryReports).map(async kind => {
+        R.delivery ||= {};
+        try{ R.delivery[kind] = {rows:await loadDeliveryRows(core,delivery.spreadsheetId,kind)}; }
+        catch(error){ R.delivery[kind] = {error:error.message}; }
+      }) : [])
+    ]);
     if(S.report !== R) return;
     R.campaignTypeSources = new Map(sources.map(part => [part.id, {part, cfg:store.get(cfgKey(part), null)}]));
     const bad = R.parts.filter(p => p.error);
@@ -2560,6 +2629,12 @@ function renderDeck(R){
   const editing = document.body.classList.contains('editing');
   const slides = enabledSlides();
   const hiddenCount = S.cfg.slides.length - slides.length;
+  let nextPage = 1;
+  const frames = s => {
+    const pages = Object.hasOwn(deliveryReports,s.type) ? deliveryPages(R,s,nextPage) : [renderSlide(R,s,nextPage)];
+    nextPage += pages.length;
+    return pages.map((html,i) => `<div class="s-frame" data-page="${i+1}" style="${themeVars(R)}">${html}</div>`).join('');
+  };
   $('#view').innerHTML = backBar(R) + `<div class="deck" id="deck">${slides.map((s, i) => `
     <div class="slide-item" data-sid="${esc(s.id)}">
       <div class="slide-tools">
@@ -2575,10 +2650,10 @@ function renderDeck(R){
           <button type="button" class="btn sm icon" data-act="present" title="ارائه از این اسلاید" aria-label="ارائه">${ICON.play}</button>
         </span>
       </div>
-      <div class="s-frame" style="${themeVars(R)}">${renderSlide(R, s, i + 1)}</div>
+      ${frames(s)}
     </div>`).join('')}
     <div class="add-slide"><span>افزودن اسلاید${hiddenCount ? ` — ${fa(hiddenCount)} اسلاید پنهان تو تنظیمات` : ''}</span>
-      ${ADD_SLIDES.map(t => `<button type="button" class="btn sm" data-add="${t}">+ ${esc(SLIDE_TYPES[t])}</button>`).join('')}
+      ${addSlideTypes(R).map(t => `<button type="button" class="btn sm" data-add="${t}">+ ${esc(SLIDE_TYPES[t])}</button>`).join('')}
     </div></div>`;
   $('#deckActions').innerHTML = `
     ${templatePicker(R, 'deck')}
@@ -2590,9 +2665,9 @@ function renderDeck(R){
     <button type="button" class="btn" id="pdfBtn">${ICON.pdf}<span class="t">PDF</span></button>
     <button type="button" class="btn primary" id="htmlBtn">${ICON.html}<span class="t">HTML</span></button>`;
 
-  $$('.slide-item').forEach(item => {
+  $$('#deck .s-frame > .slide').forEach(slideEl => {
+    const item = slideEl.closest('.slide-item');
     const sid = item.dataset.sid;
-    const slideEl = $('.slide', item);
     slideEl.dataset.sid = sid;
     slideEl.classList.toggle('tara', darkSkin());
     slideEl.classList.toggle('brief-sheet', S.skin === 'brief' || slideEl.classList.contains('brief-sheet'));
@@ -2610,7 +2685,7 @@ function renderDeck(R){
     applyEdits(slideEl, sid);
     const s = S.cfg.slides.find(x => x.id === sid);
     const table = slideEl.querySelector('.s-table');
-    if(table) table.excelTable = () => {
+    if(table && !Object.hasOwn(deliveryReports,s.type)) table.excelTable = () => {
       const container = document.createElement('div');
       container.innerHTML = slideTableHtml(R, {...s, maxRows:Infinity});
       applyEdits(container, sid);
@@ -2792,7 +2867,7 @@ function wireDeck(R){
         if(!confirm('این اسلاید به نسخه‌ی پیش‌فرض برگرده؟ متن‌های ویرایش‌شده (تو قالب و این بازه) و تنظیماتش (متریک‌ها، کمپین‌ها، نمودار…) پاک می‌شن.')) return;
         resetSlide(R, sid); renderDeck(R); toast('اسلاید به نسخه‌ی پیش‌فرض برگشت'); break;
       case 'cfg': S.focusSlide = sid; break;
-      case 'present': openPresent(enabledSlides().findIndex(s => s.id === sid)); break;
+      case 'present': openPresent($$('#deck .s-frame > .slide').findIndex(el => el.dataset.sid === sid)); break;
     }
   });
   wireTemplatePicker(R);
@@ -3101,6 +3176,16 @@ function renderSettings(R){
       </div>
     </section>
 
+    ${deliveryPart(R) ? `<section class="card"><h3>نام مدیوم‌های پابلیشر و محتوا</h3>
+      <p class="hint">برای هر مقدار شیت می‌توانی یک نام دلخواه بنویسی. خانهٔ خالی نام اصلی را نشان می‌دهد. مقدارهایی که در یک گزارش نام یکسان دارند با هم جمع می‌شوند.</p>
+      ${Object.keys(deliveryReports).map(kind => {
+        const values = [...new Set((R.delivery?.[kind]?.rows || []).map(r => r.medium))].sort();
+        return `<h4>${SLIDE_TYPES[kind]} · <bdi>${kind === 'publishers' ? 'medium' : 'campaign_type'}</bdi></h4>
+          <div class="row">${values.map(raw => {
+            const key = kind + ':' + raw;
+            return `<label class="field"><bdi>${esc(raw)}</bdi><input class="inp" data-delivery-name="${esc(key)}" value="${esc(cfg.deliveryNames?.[key] || '')}" placeholder="${esc(raw)}"></label>`;
+          }).join('')}</div>`;
+      }).join('')}</section>` : ''}
     <section class="card"><h3>${budgetOnly ? 'Campaign Nameها' : 'کمپین‌ها و نوع کمپین'} (کل گزارش)</h3>
       <p class="hint">گزارش فقط ${budgetOnly ? 'Campaign Nameهای' : 'کمپین‌های'} تیک‌خورده رو می‌شمره؛ هر اسلاید می‌تونه انتخاب خودش رو داشته باشه (پایین، تنظیمات همون اسلاید). لیست: کمپین‌هایی که تو این بازه دیتا دارن، به ترتیب هزینه.
         «نوع کمپین» هر کمپین پیش‌فرض از ستون Campaign Type شیت (یا اسم کمپین) میاد و کم‌رنگ نوشته شده؛ برای عوض کردنش بنویس، خالی کنی برمی‌گرده به پیش‌فرض. همین تو اسلاید «کمپین‌های اجرا شده»، بُعد «مدیوم» جدول و نمودار، و ستون «نوع کمپین» جدول کمپین‌ها دیده می‌شه.</p>
@@ -3207,7 +3292,7 @@ function renderSettings(R){
     </section>
     <section class="card"><h3>اسلایدها، متریک‌ها، ابعاد و کمپین‌ها</h3><p class="hint">ترتیب، نمایش، عنوان، متریک‌ها، بُعد، نوع نمودار و کمپین‌های هر اسلاید. تغییرها همون لحظه ذخیره می‌شن.</p>
       ${cfg.slides.map(slideOpts).join('')}
-      <div class="set-foot" style="margin-top:12px">${ADD_SLIDES.map(t => `<button type="button" class="btn sm" data-add="${t}">+ ${esc(SLIDE_TYPES[t])}</button>`).join('')}</div>
+      <div class="set-foot" style="margin-top:12px">${addSlideTypes(R).map(t => `<button type="button" class="btn sm" data-add="${t}">+ ${esc(SLIDE_TYPES[t])}</button>`).join('')}</div>
     </section>
 
     <section class="card"><h3>قالب، ذخیره و انتقال</h3><p class="hint">${esc(savedLabel())}${tplN ? ` — ${fa(tplN)} متن ویرایش‌شده تو قالب` : ''}. تنظیمات این صفحه خودکار ذخیره می‌شن؛ متن‌هایی که روی اسلایدها عوض می‌کنی با «ذخیره قالب» (بالای اسلایدها) تو قالب این مشتری می‌مونن. همه‌چیز تو همین مرورگره؛ برای مرورگر دیگه خروجی بگیر و اونجا وارد کن.</p>
@@ -3248,6 +3333,13 @@ function wireSettings(R){
     syncBriefLayout(R,cfg);
     if(!store.set('slides:skin:' + R.id,S.skin)) toast('ذخیرهٔ پوسته ممکن نشد');
     saveCfg(); rerender();
+  });
+  $$('[data-delivery-name]',view).forEach(input => input.onchange = () => {
+    const names = cfg.deliveryNames ||= {};
+    const key = input.dataset.deliveryName, value = input.value.trim();
+    if(value) names[key] = value;
+    else delete names[key];
+    saveCfg();
   });
   const form = $('#formulaForm'), fields = form.elements;
   const removeFormula = $('[data-remove-formula]', form);
@@ -3873,6 +3965,8 @@ function wireSettings(R){
 // editable, the editing-only controls and empty placeholders are gone.
 function snapshot(slideEl, interactive){
   const clone = slideEl.cloneNode(true);
+  const page = slideEl.closest('.s-frame').dataset.page;
+  if(+page > 1) clone.dataset.sid += '-page-' + page;
   // Embed only the visible rectangle in the client-facing copy. The editor
   // keeps the original so a crop can be adjusted later.
   const copies = $$('.mock-screen img', clone);

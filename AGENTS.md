@@ -294,6 +294,8 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
 
 ## 6. `slides.html` (weekly slide deck)
 
+Appliance City slides read `Publishers - Total` and `Items - Total`. Count unique publisher IDs with positive impressions and unique ad IDs. Dedicated publisher detail includes all flagged rows, including clicks on zero-impression rows. Group creative performance by text and medium. Each template can rename publisher `medium` and creative `campaign_type` independently. Detail pages are generated when rendering and included in presentation and exports.
+
 ### 6.1 Engine and data
 - Hidden iframe `/index.html?core`. In core mode (`CORE_MODE`, defined at the top of the `index.html` script)
   `index.html` skips `init` and exposes `window.dashCore`: `PROJECTS, BRANDS, projectState, loadProject,
