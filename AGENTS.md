@@ -346,6 +346,7 @@ Appliance City slides read `Publishers - Total` and `Items - Total`. Count uniqu
   native, cafe/cb…) → else «سایر». Only Firouzeh/Tara/Technopay/Agah sheets have `Campaign Type`.
 
 ### 6.3 Slides
+- Dark charts use readable legend, axis and tooltip typography in the deck and standalone player. Chart rendering waits for the report font, and the dark editor focus, KPI changes and Other table row use dark-theme contrast colors.
 - The campaign-list subtitle shows the date range. The business name in each footer follows the slide group's name or the editable client name on the cover. The same footer appears in presentation and exports.
 - The compact brief header has a yellow kicker above a white report title and an enlarged client logo with display-only trimming.
 - The brief overview pairs the editable client logo with the fixed Yektanet artwork. Its two campaign panels default to visible. Optional per-slide `scopeVisible` flags control the panels, and inline edits use the existing template and period keys.

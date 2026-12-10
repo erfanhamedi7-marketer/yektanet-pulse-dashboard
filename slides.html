@@ -567,6 +567,10 @@
   .tara .kpi-t{min-height:0;padding:18px 24px;gap:2px}
   .tara .kpi-v,.tara .an-h,.tara .an-body b,.tara .sec-title{color:#faf7ff}
   .tara .kpi-l,.tara .kpi-u,.tara .ct-d,.tara .an-body,.tara .s-note{color:#d4cbdc}
+  .tara .kpi-d{background:#ffffff14;color:#d4cbdc}
+  .tara .kpi-d.up-good,.tara .kpi-d.down-good{background:#65dbaa1a;color:#a0e9c9}
+  .tara .kpi-d.up-bad,.tara .kpi-d.down-bad{background:#ff899b1c;color:#ffb6c3}
+  body.editing .slide.tara [data-k]:focus{outline-color:var(--bright);background:#ffffff18}
   .tara-icon{display:inline-grid;width:42px;height:42px;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--bright);border:1px solid var(--line);border-radius:14px}
   .tara-icon svg{width:24px;height:24px}
   .slide:not(.tara) .kpi-icon{background:var(--soft);border-color:transparent}
@@ -574,6 +578,7 @@
   .tiny .kpi-icon svg{width:19px;height:19px}
   .tara .s-table th,.tara .s-table tr.tot td{background:var(--panel);color:var(--bright)}
   .tara .s-table td{border-color:#ffffff1f;color:#faf7ff}
+  .tara .s-table tr.oth td{color:#d4cbdc}
   .tara .s-table tr:nth-child(even):not(.tot){background:#ffffff05}
   .tara .s-table.dense td,.tara .s-table.dense th{padding:6px 8px}
   .tara .s-chart{padding:14px}
@@ -2339,19 +2344,25 @@ function renderChartSpec(canvas, {type, th, labels, series}, animate = false){
   const colors = [th.accent, th.second];
   const font = {family:th.dark ? 'TaraReport, ' + FONT : FONT, size:15};
   const textColor = th.dark ? '#d4cbdc' : '#6B6E7C';
+  const tooltip = {rtl:true, titleFont:font, bodyFont:font};
   const tick = def => v => def.formula ? fmtMetric(def,v) : def.pct ? faPct(v) : faCompact(v);
   let config;
   if(type === 'doughnut'){
     const def = series[0];
     config = {type:'doughnut', data:{labels, datasets:[{data:def.values,
       backgroundColor:labels.map((g, i) => i === 0 ? th.accent : i === 1 ? th.second : PIE[(i - 2) % PIE.length]), borderColor:'#fff', borderWidth:3}]},
-      options:{cutout:'58%', plugins:{legend:{position:'left', rtl:true, labels:{font:{...font, size:16}, padding:16, boxWidth:16, boxHeight:16,
+      options:{cutout:'58%', plugins:{legend:{position:'left', rtl:true, textDirection:'rtl', labels:{color:textColor, font:{...font, size:16}, padding:16, boxWidth:16, boxHeight:16,
         generateLabels(chart){
           const ds = chart.data.datasets[0], sum = ds.data.reduce((a, b) => a + b, 0);
-          return chart.data.labels.map((l, i) => ({text:`${l} — ${ds.data[i] == null ? '—' : tick(def)(ds.data[i])}${ds.data[i] != null && sum > 0 && !def.pct ? ` (${faPct(ds.data[i] / sum * 100)})` : ''}`,
-            fillStyle:ds.backgroundColor[i], strokeStyle:ds.backgroundColor[i], index:i}));
+          return chart.data.labels.map((label, i) => {
+            const value = ds.data[i];
+            const amount = value == null ? '—' : tick(def)(value);
+            const share = value != null && sum > 0 && !def.pct ? ` (${faPct(value / sum * 100)})` : '';
+            return {text:`\u2068${label}\u2069 — \u2067${amount}${share}\u2069`, fontColor:textColor,
+              fillStyle:ds.backgroundColor[i], strokeStyle:ds.backgroundColor[i], index:i};
+          });
         }}},
-        tooltip:{rtl:true, callbacks:{label:c => `${c.label}: ${fmtMetric(def, c.raw)}`}}}}};
+        tooltip:{...tooltip, callbacks:{label:c => `${c.label}: ${fmtMetric(def, c.raw)}`}}}}};
   }else{
     const horizontal = type === 'hbar';
     const datasets = series.map((def, i) => {
@@ -2370,7 +2381,7 @@ function renderChartSpec(canvas, {type, th, labels, series}, animate = false){
       position: horizontal ? (i === 0 ? 'bottom' : 'top') : (i === 0 ? 'right' : 'left'),
       beginAtZero:true, grid:{display:i === 0, color:th.dark ? '#ffffff20' : '#F0EBE1'}, border:{display:false},
       ticks:{font, color:textColor, callback:tick(def), maxTicksLimit:6},
-      title:{display:true, text:def.label + (def.money ? ' (تومان)' : ''), font:{...font, size:14, weight:'600'}, color:colors[i]}
+      title:{display:true, text:def.label + (def.money ? ' (تومان)' : ''), font:{...font, size:14, weight:'600'}, color:th.dark ? textColor : colors[i]}
     });
     const catAxis = {grid:{display:false}, border:{color:'#E5DFD2'},
       ticks:{font, color:th.dark ? textColor : '#3E424C', autoSkip:true, maxRotation:0, autoSkipPadding:14,
@@ -2378,10 +2389,9 @@ function renderChartSpec(canvas, {type, th, labels, series}, animate = false){
     const scales = horizontal ? {y:{...catAxis, position:'right'}, x:valAxis(series[0], 0)} : {x:catAxis, y:valAxis(series[0], 0)};
     if(series[1]) scales[horizontal ? 'x1' : 'y1'] = valAxis(series[1], 1);
     config = {type:'bar', data:{labels, datasets}, options:{indexAxis: horizontal ? 'y' : 'x', scales,
-      plugins:{legend:{position:'top', align:'start', rtl:true, labels:{font:{...font, size:16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
-        tooltip:{rtl:true, callbacks:{label:c => `${c.dataset.label}: ${fmtMetric(series[c.datasetIndex], c.raw)}`}}}}};
+      plugins:{legend:{position:'top', align:'start', rtl:true, labels:{color:textColor, font:{...font, size:16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
+        tooltip:{...tooltip, callbacks:{label:c => `${c.dataset.label}: ${fmtMetric(series[c.datasetIndex], c.raw)}`}}}}};
   }
-  if(th.dark) config.options.plugins.legend.labels.color = textColor;
   // Sized from the slide's own 1280×720 layout: a responsive chart would
   // measure the scaled-down frame on a phone and draw itself a quarter size.
   const box = canvas.parentElement;
@@ -4501,18 +4511,22 @@ const faPct = ${faPct.toString()};
 ${[fa, faCompact, fmtMetric, alpha, renderChartSpec, startHtmlViewer].map(fn => fn.toString()).join('\n')}
 const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if(!appleMobile){
-  try{
-    const template = document.getElementById('liveContent');
-    template.replaceWith(template.content);
-    const source = document.getElementById('chartSource');
-    if(source.textContent.trim()){
-      const script = document.createElement('script');
-      script.textContent = source.textContent;
-      source.replaceWith(script);
-    }
-    document.documentElement.classList.add('live-deck');
-    startHtmlViewer();
-  }catch{ document.documentElement.classList.remove('live-deck'); }
+  const fontReady = document.fonts && document.body.classList.contains('tara-viewer')
+    ? document.fonts.load('400 15px TaraReport', 'آذر ۱۲۳').catch(() => {}) : Promise.resolve();
+  fontReady.then(() => {
+    try{
+      const template = document.getElementById('liveContent');
+      template.replaceWith(template.content);
+      const source = document.getElementById('chartSource');
+      if(source.textContent.trim()){
+        const script = document.createElement('script');
+        script.textContent = source.textContent;
+        source.replaceWith(script);
+      }
+      document.documentElement.classList.add('live-deck');
+      startHtmlViewer();
+    }catch{ document.documentElement.classList.remove('live-deck'); }
+  });
 }
 <\/script>
 </body></html>`;
@@ -4657,7 +4671,10 @@ async function init(){
   Chart.defaults.font.family = FONT;
   Chart.defaults.color = '#5E6270';
   // Charts are drawn once (no animation), so the font has to be there first.
-  try{ await Promise.all([document.fonts.load('600 15px Vazirmatn'), document.fonts.load('800 15px Vazirmatn')]); }catch(e){}
+  await Promise.allSettled([
+    document.fonts.load('600 15px Vazirmatn'), document.fonts.load('800 15px Vazirmatn'),
+    document.fonts.load('400 15px TaraReport', 'آذر ۱۲۳')
+  ]);
   await remoteLoad('_|');           // the merged-report list
   window.addEventListener('hashchange', route);
   route();
