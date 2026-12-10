@@ -367,6 +367,7 @@
   }
   .slide img{display:block;}
   .mock-stage{height:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;}
+  .mock-stage.mock-single{grid-template-columns:minmax(0,1fr);}
   .mock-item{margin:0;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) 84px;gap:10px;}
   .mock-platform{display:grid;place-items:center;border-radius:20px;background:linear-gradient(140deg,#f8f6f1,var(--soft));}
   .mock-caption{padding:8px 16px;border:1px solid #e3ddd2;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;
@@ -1386,20 +1387,6 @@ function isMessageCampaign(R, row){
   if(/غیر.?ارسالی|پین|پاپ.?آپ|(?:^|[-_\s])(pin|popup)(?:$|[-_\s])/i.test(description)) return false;
   return /پیام|ارسالی|پی.?وی|اس.?ام.?اس|(?:^|[-_\s])(sms|pv|message|direct)(?:$|[-_\s])/i.test(description);
 }
-function taraSlides(){
-  const slide = (id, type, title, opts = {}) => ({id, type, title, on:true, ...opts});
-  return [
-    slide('cover','cover',''),
-    slide('campaigns','campaigns','کمپین‌های اجرا شده',{level:'medium'}),
-    slide('kpis','kpis','آمار کلی کمپین‌ها',{metrics:['cost','impressions','clicks','ctr','sessions','cps']}),
-    slide('timeline','chart','روند خرجکرد و سشن روزانه',{dim:'day',chart:'combo',metrics:['cost','sessions']}),
-    slide('spend','ranking','خرجکرد - به تفکیک مدیوم‌ها',{rankMetric:'cost'}),
-    slide('sessions','ranking','سشن - به تفکیک مدیوم',{rankMetric:'sessions'}),
-    slide('mediums','table','جدول مقایسه مدیوم‌ها',{dim:'medium',maxRows:16,metrics:['cost','costShare','impressions','clicks','ctr','sessions','cps','stc']}),
-    slide('findings','findings','جمع‌بندی'),
-    slide('gallery','mobile','نمونه تبلیغات اجرا شده')
-  ];
-}
 function taraBlackFridayTemplate(R){
   if(R.id !== 'tara-black-friday' || tplList(R).some(t => t.name === TARA_BLACK_FRIDAY_TEMPLATE)) return null;
   const tara = R.campaignTypeSources?.get('tara')?.part;
@@ -1412,15 +1399,21 @@ function taraBlackFridayTemplate(R){
 const SLIDE_TYPES = {
   publishers:'گزارش پابلیشر', items:'گزارش محتوا',
   briefOverview:'نمای کلی یک‌صفحه‌ای', briefShares:'شاخص‌ها و سهم مدیوم‌ها', briefTable:'شاخص‌ها و جدول',
-  ranking:'رتبه‌بندی مدیوم‌ها', findings:'جمع‌بندی کمپین',
+  findings:'جمع‌بندی کمپین', gallery:'نمونه تبلیغات اجرا شده',
   desktop:'اسکرین‌شات دسکتاپ', mobile:'اسکرین‌شات موبایل',
   cover:'جلد', campaigns:'کمپین‌های اجرا شده (نوع کمپین‌ها)', kpis:'آمار کلی (کارت‌ها)', chart:'نمودار', table:'جدول مقایسه', text:'متن / تحلیل', section:'جداکننده'
 };
-const ADD_SLIDES = ['chart', 'table', 'kpis', 'campaigns', 'text', 'section', 'desktop', 'mobile'];
+const ADD_SLIDES = ['chart', 'table', 'kpis', 'campaigns', 'text', 'findings', 'gallery', 'section', 'desktop', 'mobile'];
 const deliveryPart = R => R.parts.find(part => part.id === 'appliance-city');
 const addSlideTypes = R => deliveryPart(R) ? [...ADD_SLIDES,...Object.keys(deliveryReports)] : ADD_SLIDES;
-const isMockup = s => s.type === 'desktop' || s.type === 'mobile';
-const CHART_TYPES = {combo:'ستونی + خطی', bar:'ستونی', hbar:'ستونی افقی', line:'خطی', doughnut:'دایره‌ای'};
+const isMockup = s => ['desktop','mobile','gallery'].includes(s.type);
+const MAX_SAMPLE_COUNT = 12;
+function sampleCount(value){
+  const count = Number(value === '' ? 2 : value ?? 2);
+  return Number.isFinite(count) ? Math.max(1, Math.min(MAX_SAMPLE_COUNT, Math.trunc(count))) : 2;
+}
+const sampleSlots = s => Array.from({length:s.type === 'gallery' ? sampleCount(s.sampleCount) : 2}, (_, i) => i + 1);
+const CHART_TYPES = {combo:'ستونی + خطی', bar:'ستونی', hbar:'ستونی افقی', line:'خطی', doughnut:'دایره‌ای', ranking:'رتبه‌بندی مدیوم‌ها'};
 const LIST_LEVELS = {medium:'نوع کمپین', campaign:'اسم کمپین‌ها'};
 const PRESETS = [
   ['lastWeek', 'هفته قبل'], ['last7', '۷ روز اخیر'], ['last30', '۳۰ روز اخیر'], ['sinceSat', 'از شنبه'],
@@ -1443,7 +1436,11 @@ function defaultSlides(R){
     {id:'mediums', type:'table', title:'جدول مقایسه مدیوم‌ها', on:true, dim:'medium',
      metrics:pick(['cost', 'costShare', main, eff, 'impressions', 'clicks', 'ctr', 'sessions', 'installs', 'cpi', 'actions', 'cpa'], 7), maxRows:10},
     {id:'analysis', type:'text', title:'تحلیل کلی و اقدامات پیش رو', on:true,
-     cols:[{h:'تحلیل کلی', auto:'analysis', icon:'chart'}, {h:'اقدامات پیش رو', auto:'next', icon:'flag'}]}
+     cols:[{h:'تحلیل کلی', auto:'analysis', icon:'chart'}, {h:'اقدامات پیش رو', auto:'next', icon:'flag'}]},
+    {id:'spend', type:'chart', title:'خرجکرد - به تفکیک مدیوم‌ها', on:true, chart:'ranking', dim:'medium', metrics:['cost']},
+    ...(ok('sessions') ? [{id:'sessions', type:'chart', title:'سشن - به تفکیک مدیوم', on:true, chart:'ranking', dim:'medium', metrics:['sessions']}] : []),
+    {id:'findings', type:'findings', title:'جمع‌بندی', on:true},
+    {id:'gallery', type:'gallery', title:SLIDE_TYPES.gallery, on:true}
   ];
 }
 function defaultCfg(){
@@ -1463,11 +1460,18 @@ function loadCfg(R){
   }
   if(!Array.isArray(cfg.slides) || !cfg.slides.length) cfg.slides = defaultSlides(R);
   syncBriefLayout(R,cfg);
-  // The first version listed campaigns with figures; this slide is now a
-  // plain list of campaign types.
-  cfg.slides.forEach(s => { if(s.type === 'campaigns' && !s.level) s.level = 'medium'; });
+  normalizeSlideTypes(cfg);
   cfg.tpl = cfg.tpl || {};
   return cfg;
+}
+function normalizeSlideTypes(cfg){
+  for(const slides of [cfg.slides, cfg.alternateSlides]){
+    for(const s of slides || []){
+      if(s.type === 'campaigns' && !s.level) s.level = 'medium';
+      if(s.type === 'ranking') Object.assign(s, {type:'chart', chart:'ranking', dim:'medium', metrics:[s.rankMetric || 'cost']});
+      if(s.type === 'mobile' && s.id === 'gallery') s.type = 'gallery';
+    }
+  }
 }
 function saveCfg(){
   S.cache = {};
@@ -1679,7 +1683,7 @@ function isDateKey(s, k){
   return s && (s.type === 'cover' ? k === 'period' || k === 'foot' : k === 'kicker');
 }
 function isTemplateKey(s, k){
-  if(['screenshot','screenshot2','mock1','mock2'].includes(k)) return false;
+  if(/^(?:screenshot\d*|mock\d+)$/.test(k)) return false;
   if(isDateKey(s, k)) return false;
   if(/^c:.*:name$/.test(k)) return true;               // a renamed row is text
   return !/^(c:|v:|d:)/.test(k);
@@ -1891,7 +1895,7 @@ const FILE_MAX_ROWS = 1000, FILE_MAX_COLS = 30, FILE_MAX_SHEETS = 10;
 const FILE_CONFIG_LIMIT = 1000000;
 const fileUploads = new WeakMap();
 const FILE_LAYOUT = {
-  kpis:'cards', findings:'cards', briefOverview:'cards', chart:'chart', ranking:'chart',
+  kpis:'cards', findings:'cards', briefOverview:'cards', chart:'chart',
   briefShares:'shares', table:'table', briefTable:'table', publishers:'table', items:'table'
 };
 const fileUsesLabels = s => ['chart','shares'].includes(FILE_LAYOUT[s.type]);
@@ -2114,24 +2118,37 @@ function renderSectionSlide(R, s, num){
     <div class="sec-wrap"><span class="sec-bar"></span>${E('title', esc(s.title), 'عنوان بخش', 'h2', 'sec-title')}</div>
     ${slideFoot(R, s, num)}</section>`;
 }
-function renderTaraInsights(R, s, num){
+function renderRanking(R, s, num){
+  const file = s.source === 'file';
+  const d = file ? fileSlideData(s) : dataFor(s);
+  const defs = file ? d?.defs || {} : defsById(R);
+  const id = (file ? d?.ms || [] : s.metrics || []).find(id => defs[id]?.ok);
+  const def = defs[id];
+  const groups = file ? d?.groups || [] : groupRows(R, d.rows, 'medium').groups;
+  const rows = id ? groups.map(g => ({name:g.name,value:metricValue(id,g.t,d.t)}))
+    .filter(g => g.value > 0).sort((a,b) => b.value - a.value) : [];
+  const lead = rows[0];
+  const additive = def && !def.pct && !def.formula && (!def.money || id === 'cost');
+  const sum = rows.reduce((total,row) => total + row.value,0);
+  const share = v => additive ? faPct(100 * v / sum) : '';
+  const shown = rows.slice(0,12);
+  if(additive && rows.length > 12){
+    shown[11] = {name:'سایر',value:rows.slice(11).reduce((total,row) => total + row.value,0)};
+  }
+  const peak = Math.max(...shown.map(row => row.value));
+  const body = lead ? `<div class="tara-split"><aside class="tara-feature"><span>${esc(def.label)} · بیشترین مقدار</span>
+      <strong>${share(lead.value) || fmtMetric(def,lead.value)}</strong><b>${esc(lead.name)}</b>${additive ? `<small>${faCompact(lead.value)}${def.money ? ' تومان' : ''}</small>` : ''}</aside>
+      <div class="tara-ranking">${shown.map(row => `<div><span>${esc(row.name)}</span><i><em style="width:${100*row.value/peak}%"></em></i>
+      <b>${share(row.value)}</b><small>${additive ? faCompact(row.value) : fmtMetric(def,row.value)}</small></div>`).join('')}</div></div>`
+    : file ? fileEmpty(s) : '<div class="s-empty">برای این شاخص در بازهٔ انتخابی داده‌ای وجود ندارد.</div>';
+  return `<section class="slide">${slideHead(R,s,file ? fileSourceLabel(s) : periodOf(d))}<div class="s-body">${body}</div>${slideFoot(R,s,num)}</section>`;
+}
+function renderFindings(R, s, num){
   const d = dataFor(s), groups = groupRows(R, d.rows, 'medium').groups;
   const empty = '<div class="s-empty">برای این شاخص در بازهٔ انتخابی داده‌ای وجود ندارد.</div>';
   const share = (v, total) => faPct(total > 0 ? 100 * v / total : null);
   let body = empty;
-  if(s.type === 'ranking'){
-    const key = s.rankMetric === 'sessions' ? 'sessions' : 'cost';
-    const rows = groups.filter(g => g.t[key] > 0).sort((a,b) => b.t[key] - a.t[key]);
-    const lead = rows[0], unit = key === 'cost' ? 'تومان' : 'سشن';
-    if(lead){
-      const shown = rows.length > 12 ? rows.slice(0,11).concat({name:'سایر',t:totals(rows.slice(11).flatMap(g => g.rows))}) : rows;
-      const peak = Math.max(...shown.map(g => g.t[key]));
-      body = `<div class="tara-split"><aside class="tara-feature"><span>بیشترین سهم از ${key === 'cost' ? 'خرجکرد' : 'سشن'}</span>
-        <strong>${share(lead.t[key],d.t[key])}</strong><b>${esc(lead.name)}</b><small>${faCompact(lead.t[key])} ${unit}</small></aside>
-        <div class="tara-ranking">${shown.map(g => `<div><span>${esc(g.name)}</span><i><em style="width:${100*g.t[key]/peak}%"></em></i>
-          <b>${share(g.t[key],d.t[key])}</b><small>${faCompact(g.t[key])}</small></div>`).join('')}</div></div>`;
-    }
-  }else if(groups.length){
+  if(groups.length){
     const cards = [['sessions','بیشترین سشن'],['cps','کمترین هزینه به ازای سشن'],['impressions','بیشترین نمایش']].map(([key,title],i) => {
       const byValue = groups.map(g => ({g,v:metricValue(key,g.t,d.t)}))
         .filter(({g,v}) => v != null && (key === 'cps' ? g.t.sessions > 0 && g.t.cost > 0 : v > 0))
@@ -2267,29 +2284,33 @@ function deliveryPages(R,s,first){
   if(!result.details.length) page(spec.detail,'<div class="s-empty">برای این انتخاب داده‌ای ثبت نشده است.</div>');
   return pages;
 }
+function renderMockups(R, s, num, slots){
+  const picker = s.type === 'gallery' && slots.length > 1 ? `<form class="tara-picker" aria-label="انتخاب نمونه تبلیغ">
+    ${slots.map((slot,i) => `<label><input type="radio" name="sample" value="${i+1}" ${i === 0 ? 'checked' : ''}><span>${esc(readShot(s.id,slot).caption || 'نمونهٔ تبلیغ ' + fa(slot))}</span></label>`).join('')}</form>` : '';
+  return `<section class="slide">${slideHead(R, s, periodOf(dataFor(s)))}
+    <div class="s-body"><div class="mock-stage${picker ? ' tara-gallery' : slots.length === 1 ? ' mock-single' : ''}">${picker}${slots.map(slot => {
+      const shot = readShot(s.id, slot);
+      return `<figure class="mock-item" data-sample-slot="${slot}"><div class="mock-platform"><div class="mock-device mock-${deviceForSlot(s, slot)}"><div class="mock-screen">
+        ${shot.src ? `<img src="${esc(shot.src)}" style="${cropStyle(shot)}" alt="تصویر تبلیغ ${fa(slot)}">` : ''}
+        </div></div></div><figcaption class="mock-caption">${esc(shot.caption)}</figcaption></figure>`;
+    }).join('')}</div></div>${slideFoot(R, s, num)}</section>`;
+}
+function galleryPages(R, s, first){
+  const slots = sampleSlots(s), pages = [];
+  for(let i = 0; i < slots.length; i += 2) pages.push(renderMockups(R,s,first + pages.length,slots.slice(i,i+2)));
+  return pages;
+}
 function renderSlide(R, s, num){
   switch(s.type){
     case 'briefOverview': case 'briefShares': case 'briefTable': return renderBrief(R,s,num);
-    case 'ranking': return s.source === 'file' ? renderChartSlide(R, s, num) : renderTaraInsights(R, s, num);
-    case 'findings': return s.source === 'file' ? renderKpis(R, s, num) : renderTaraInsights(R, s, num);
+    case 'findings': return s.source === 'file' ? renderKpis(R, s, num) : renderFindings(R, s, num);
     case 'publishers': case 'items': return renderTableSlide(R, s, num);
-    case 'desktop': case 'mobile': {
-      const gallery = s.id === 'gallery';
-      const picker = gallery ? `<form class="tara-picker" aria-label="انتخاب نمونه تبلیغ">
-        ${[1,2].map(slot => `<label><input type="radio" name="sample" value="${slot}" ${slot === 1 ? 'checked' : ''}><span>${esc(readShot(s.id,slot).caption || 'نمونهٔ تبلیغ ' + fa(slot))}</span></label>`).join('')}</form>` : '';
-      return `<section class="slide">${slideHead(R, s, periodOf(dataFor(s)))}
-        <div class="s-body"><div class="mock-stage${gallery ? ' tara-gallery' : ''}">${picker}${[1,2].map(slot => {
-          const shot = readShot(s.id, slot);
-          return `<figure class="mock-item"><div class="mock-platform"><div class="mock-device mock-${deviceForSlot(s, slot)}"><div class="mock-screen">
-            ${shot.src ? `<img src="${esc(shot.src)}" style="${cropStyle(shot)}" alt="تصویر تبلیغ ${fa(slot)}">` : ''}
-            </div></div></div><figcaption class="mock-caption">${esc(shot.caption)}</figcaption></figure>`;
-        }).join('')}</div></div>${slideFoot(R, s, num)}</section>`;
-    }
+    case 'desktop': case 'mobile': return renderMockups(R,s,num,sampleSlots(s));
     case 'cover': return renderCover(R, s);
     case 'campaigns': return renderTypesSlide(R, s, num);
     case 'kpis': return renderKpis(R, s, num);
     case 'table': return renderTableSlide(R, s, num);
-    case 'chart': return renderChartSlide(R, s, num);
+    case 'chart': return s.chart === 'ranking' ? renderRanking(R,s,num) : renderChartSlide(R,s,num);
     case 'text': return renderTextSlide(R, s, num);
     case 'section': return renderSectionSlide(R, s, num);
   }
@@ -2332,7 +2353,7 @@ function drawChart(R, s, canvas){
     }
   }
   if(!ms.length) return null;
-  const spec = {type:s.chart || (s.type === 'ranking' ? 'hbar' : 'combo'), th, labels:groups.map(g => g.name),
+  const spec = {type:s.chart || 'combo', th, labels:groups.map(g => g.name),
     series:ms.map(id => ({label:defs[id].label, pct:!!defs[id].pct, formula:!!defs[id].formula,
       file:!!defs[id].file, money:!!defs[id].money, values:groups.map(g => metricValue(id, g.t, all))}))};
   const chart = renderChartSpec(canvas, spec);
@@ -2621,10 +2642,10 @@ function editAnnotation(R, sid){
   };
   dialog.showModal();
 }
-const shotKey = slot => slot === 1 ? 'screenshot' : 'screenshot2';
+const shotKey = slot => slot === 1 ? 'screenshot' : 'screenshot' + slot;
 function deviceForSlot(slide, slot){
   const type = slide.devices?.[slot - 1];
-  return type === 'mobile' || type === 'desktop' ? type : slide.type;
+  return type === 'mobile' || type === 'desktop' ? type : slide.type === 'desktop' ? 'desktop' : 'mobile';
 }
 function readShot(sid, slot){
   const ed = S.edits[sid] || {};
@@ -2635,7 +2656,7 @@ function cropStyle({x,y,zoom}){
   return `object-position:${+x}% ${+y}%;transform-origin:${+x}% ${+y}%;transform:scale(${+zoom})`;
 }
 function mockUpload(s){
-  return [1,2].map(slot => `<button type="button" class="btn sm" data-shot="${esc(s.id)}" data-slot="${slot}">ویرایش ماک‌آپ ${fa(slot)}</button>`).join('');
+  return sampleSlots(s).map(slot => `<button type="button" class="btn sm" data-shot="${esc(s.id)}" data-slot="${slot}">ویرایش ماک‌آپ ${fa(slot)}</button>`).join('');
 }
 async function compressShot(file){
   const url = URL.createObjectURL(file);
@@ -2744,7 +2765,7 @@ function editShot(sid, slot){
     if(!store.set(editKey,edits)){ msg.textContent = 'ذخیره‌سازی در دسترس نیست.'; return; }
     S.edits = edits;
     if(fields.device.value !== deviceForSlot(slide, slot)){
-      const devices = [deviceForSlot(slide, 1), deviceForSlot(slide, 2)];
+      const devices = [...(slide.devices || [])];
       devices[slot - 1] = fields.device.value;
       slide.devices = devices;
       saveCfg();
@@ -2763,7 +2784,8 @@ function renderDeck(R){
   const hiddenCount = S.cfg.slides.length - slides.length;
   let nextPage = 1;
   const frames = s => {
-    const pages = Object.hasOwn(deliveryReports,s.type) && s.source !== 'file' ? deliveryPages(R,s,nextPage) : [renderSlide(R,s,nextPage)];
+    const pages = s.type === 'gallery' ? galleryPages(R,s,nextPage) :
+      Object.hasOwn(deliveryReports,s.type) && s.source !== 'file' ? deliveryPages(R,s,nextPage) : [renderSlide(R,s,nextPage)];
     nextPage += pages.length;
     return pages.map((html,i) => `<div class="s-frame" data-page="${i+1}" style="${themeVars(R)}">${html}</div>`).join('');
   };
@@ -3090,7 +3112,7 @@ function resetSlide(R, sid){
   const list = S.cfg.slides, i = list.findIndex(s => s.id === sid);
   if(i < 0) return;
   const s = list[i];
-  const builtIn = (S.skin === 'brief' ? briefSlides(R) : S.cfg.layout === 'campaign' || S.cfg.design === 'tara' ? taraSlides() : defaultSlides(R)).find(d => d.id === sid);
+  const builtIn = (S.skin === 'brief' ? briefSlides(R) : defaultSlides(R)).find(d => d.id === sid);
   list[i] = Object.assign(builtIn || newSlide(R, s.type, sid), {on: s.on !== false}, s.group ? {group: s.group} : {});
   if(S.cfg.tpl) delete S.cfg.tpl[sid];
   delete S.edits[sid];
@@ -3184,6 +3206,8 @@ function renderSettings(R){
     const standard = usable.filter(m => !m.extra);
     const extras = usable.filter(m => m.extra);
     const fileLayout = FILE_LAYOUT[s.type];
+    const chartLimit = s.type !== 'chart' ? '' : ['doughnut','ranking'].includes(s.chart)
+      ? ' (فقط اولین مورد)' : ' (دو مورد اول)';
     const fileSrc = !!fileLayout && s.source === 'file';
     const tb = fileSrc ? fileTable(s) : null;
     const usesLabels = fileUsesLabels(s);
@@ -3209,19 +3233,19 @@ function renderSettings(R){
             <option value="sum" ${s.file.aggregate === 'first' ? '' : 'selected'}>جمع ردیف‌ها</option>
             <option value="first" ${s.file.aggregate === 'first' ? 'selected' : ''}>اولین مقدار ستون</option></select></label>` : ''}
         </div>
-        <div class="field"><span>${fileLayout === 'table' ? 'ستون‌های جدول' : 'ستون‌های عددی'}${fileLayout === 'chart' ? ' (نمودار: دو تای اول؛ دایره‌ای: فقط اولی)' : ''}</span><div class="metric-checks">
+        <div class="field"><span>${fileLayout === 'table' ? 'ستون‌های جدول' : 'ستون‌های عددی'}${chartLimit}</span><div class="metric-checks">
           ${columns.map(c => `<label class="check"><input type="checkbox" data-s="${i}" data-fval="${c.index}" ${(s.file.valueCols || []).includes(c.index) ? 'checked' : ''}>${esc(c.label)}</label>`).join('') || '<span class="hint">ستون عددی پیدا نشد.</span>'}
         </div></div>${hasFileCards && columns.some(c => c.pct) ? '<p class="hint">برای ستون درصد، کارت اولین مقدار را نمایش می‌دهد.</p>' : ''}` : ''}
       </div>` : ''}`;
     const mets = fileSrc ? '' : Object.hasOwn(deliveryReports,s.type) ? `<div class="field"><span>ستون‌های جدول جزئیات</span><div class="metric-checks">
       ${Object.entries(deliveryColumns(s)).map(([key,title]) => `<label class="check"><input type="checkbox" data-s="${i}" data-delivery-column="${key}" ${selectedDeliveryColumns(s).includes(key) ? 'checked' : ''}>${esc(title)}</label>`).join('')}
-      </div></div>` : isMockup(s) || ['cover', 'text', 'campaigns', 'section', 'ranking', 'findings'].includes(s.type) ? '' : !usable.length ?
+      </div></div>` : isMockup(s) || ['cover', 'text', 'campaigns', 'section', 'findings'].includes(s.type) ? '' : !usable.length ?
       '<p class="hint">برای انتخاب متریک‌های این اسلاید، در بخش «اسم متریک‌ها» تیکشان را بزن.</p>' : `
-      ${standard.length ? `<div class="field"><span>متریک‌ها${s.type === 'chart' ? ' (نمودار: دو تای اول؛ دایره‌ای: فقط اولی)' : ''}</span><div class="metric-checks">
+      ${standard.length ? `<div class="field"><span>متریک‌ها${chartLimit}</span><div class="metric-checks">
         ${standard.map(metBox).join('')}
       </div></div>` : ''}
       ${extras.length ? `<div class="field"><span>ستون‌های دیگه‌ی شیت</span><div class="metric-checks">${extras.map(metBox).join('')}</div></div>` : ''}`;
-    const dims = !fileSrc && ['chart','table','briefShares','briefTable'].includes(s.type) ? `<div class="field"><span>بُعد</span><select class="inp" data-s="${i}" data-prop="dim">
+    const dims = !fileSrc && s.chart !== 'ranking' && ['chart','table','briefShares','briefTable'].includes(s.type) ? `<div class="field"><span>بُعد</span><select class="inp" data-s="${i}" data-prop="dim">
         ${dimDefs(R).map(dm => `<option value="${dm.id}" ${s.dim === dm.id ? 'selected' : ''}>${esc(dm.label)}</option>`).join('')}</select></div>` : '';
     const level = s.type === 'campaigns' ? `<div class="field"><span>چی لیست بشه</span><select class="inp" data-s="${i}" data-prop="level">
         ${Object.entries(LIST_LEVELS).map(([k, v]) => `<option value="${k}" ${(s.level === 'campaign' ? 'campaign' : 'medium') === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>` : '';
@@ -3275,6 +3299,7 @@ function renderSettings(R){
         ${shareFields}
         ${!fileSrc && s.type === 'briefOverview' ? `<div class="field"><span>بخش‌های قابل نمایش در نمای کلی</span><div class="metric-checks">${briefScopes.map(({id,title}) => `<label class="check"><input type="checkbox" data-s="${i}" data-brief-scope="${id}" ${s.scopeVisible?.[id] !== false ? 'checked' : ''}>${esc(title)}</label>`).join('')}</div><p class="hint">برای تغییر عنوان، نام مدیوم یا تعداد کمپین، در حالت ویرایش روی متن آن کلیک کن.</p></div>` : ''}
         ${!fileSrc && s.segment ? '<p class="hint">تفکیک ارسالی و غیرارسالی از نام و نوع کمپین انجام می‌شود. برای تعیین کمپین‌های این بخش، انتخاب دستی را فعال کن.</p>' : ''}
+        ${s.type === 'gallery' ? `<label class="field"><span>تعداد نمونه‌های تبلیغ</span><input class="inp" type="number" min="1" max="${MAX_SAMPLE_COUNT}" data-s="${i}" data-prop="sampleCount" value="${sampleCount(s.sampleCount)}"></label>` : ''}
         ${isMockup(s) ? mockUpload(s) : ''}${srcBlock}${mets}${camps}
         ${slideGroupsOf().length ? `<div class="field"><span>گروه اسلاید${slideGroupOf(s) ? ' — فیلترهای گروه برای این اسلاید اعمال می‌شن مگه اینکه خود اسلاید تنظیم خودش رو داشته باشه' : ''}</span>
           <select class="inp" data-s="${i}" data-prop="group" style="max-width:340px"><option value="">بدون گروه</option>
@@ -3309,7 +3334,6 @@ function renderSettings(R){
         </span></div>`).join('')}</div>
       <div class="set-foot" style="margin-top:10px">
         <button type="button" class="btn sm" id="tplNewCopy">+ قالب تازه (کپی از قالب باز)</button>
-        <button type="button" class="btn sm" id="tplCampaign">+ چیدمان گزارش کمپین</button>
         <button type="button" class="btn sm" id="tplNewBlank">+ قالب تازه (ساختار پیش‌فرض)</button>
         ${taraBlackFridayTemplate(R) ? '<button type="button" class="btn sm" id="tplCopyFromTara">کپی «تارا - بلک فرایدی (کپی)» از تارا</button>' : ''}
       </div>
@@ -3859,6 +3883,12 @@ function wireSettings(R){
     }else if(el.dataset.prop === 'dim' && s.type === 'table'){
       s.dim = el.value;
       saveCfg(); rerender(['set-' + s.id]); return;   // the type-column option depends on it
+    }else if(el.dataset.prop === 'sampleCount'){
+      s.sampleCount = sampleCount(el.value);
+      saveCfg(); rerender(['set-' + s.id]); return;
+    }else if(el.dataset.prop === 'chart'){
+      s.chart = el.value;
+      saveCfg(); rerender(['set-' + s.id]); return;
     }else if(el.dataset.prop === 'maxRows'){
       s.maxRows = Math.max(2, Math.min(20, +el.value || 10));
     }else if(el.dataset.prop === 'ncols'){
@@ -4118,6 +4148,7 @@ function wireSettings(R){
       if(!Array.isArray(c.slides)) throw new Error('bad');
       S.cfg = Object.assign(defaultCfg(), c);
       syncBriefLayout(R,S.cfg);
+      normalizeSlideTypes(S.cfg);
       saveCfg(); rerender(); toast('قالب و تنظیمات وارد شد');
     }).catch(() => toast('این فایل قالب گزارش نیست'));
   });
@@ -4151,9 +4182,6 @@ function wireSettings(R){
     if(source) addTemplate(TARA_BLACK_FRIDAY_TEMPLATE, source);
   });
   $('#tplNewCopy').addEventListener('click', () => tplNew(activeTpl(R)));
-  $('#tplCampaign').onclick = () => addTemplate('گزارش کمپین', {
-    ...S.cfg, layout:'campaign', design:undefined, briefActive:false, alternateSlides:undefined, slides:taraSlides(), tpl:{}, tplSavedAt:null
-  });
   $('#tplNewBlank').addEventListener('click', () => tplNew(null));
   $$('[data-tplcopy]').forEach(b => b.addEventListener('click', () => tplNew(b.dataset.tplcopy)));
   $$('[data-tplopen]').forEach(b => b.addEventListener('click', () => switchTemplate(R, b.dataset.tplopen, 'settings')));
@@ -4190,7 +4218,7 @@ function snapshot(slideEl, interactive){
   const copies = $$('.mock-screen img', clone);
   $$('.mock-screen img', slideEl).forEach((img,i) => {
     const screen = img.parentElement, w = screen.clientWidth, h = screen.clientHeight;
-    const slot = Array.from(slideEl.querySelectorAll('.mock-item')).indexOf(img.closest('.mock-item')) + 1;
+    const slot = Number(img.closest('.mock-item').dataset.sampleSlot);
     const {x,y,zoom} = readShot(slideEl.dataset.sid,slot);
     const scale = Math.max(w/img.naturalWidth,h/img.naturalHeight) * zoom;
     const sw = w/scale, sh = h/scale;
@@ -4303,6 +4331,12 @@ function fileBase(){
   const name = `گزارش کمپین ${S.report.title}${range ? ' - ' + range : ''}`;
   return name.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
+function flattenGallery(slide){
+  const gallery = slide.querySelector('.tara-gallery');
+  if(!gallery) return;
+  gallery.classList.remove('tara-gallery');
+  gallery.querySelector('.tara-picker')?.remove();
+}
 async function exportPdf(){
   const slides = await deckSnapshots();
   if(!slides.length) return;
@@ -4317,6 +4351,7 @@ async function exportPdf(){
     box.appendChild(page);
   }
   slides.forEach(sl => {
+    flattenGallery(sl);
     const list = sl.querySelector('.publisher-list');
     if(!list){ appendPage(sl); return; }
     const table = list.querySelector('table');
@@ -4355,11 +4390,7 @@ async function slidePicture(slide, fontCss){
     img.src = originals[i].staticChart;
     canvas.replaceWith(img);
   });
-  const gallery = copy.querySelector('.tara-gallery');
-  if(gallery){
-    gallery.classList.remove('tara-gallery');
-    gallery.querySelector('.tara-picker')?.remove();
-  }
+  flattenGallery(copy);
   const width = 1280, height = copy.classList.contains('has-annotation') ? 840 : 720;
   const svgNS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(svgNS,'svg');

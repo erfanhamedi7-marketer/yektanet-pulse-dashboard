@@ -346,6 +346,8 @@ Appliance City slides read `Publishers - Total` and `Items - Total`. Count uniqu
   native, cafe/cb…) → else «سایر». Only Firouzeh/Tara/Technopay/Agah sheets have `Campaign Type`.
 
 ### 6.3 Slides
+- New standard templates include the campaign ranking charts, findings and ad samples. Ranking is a chart format that takes the first selected metric by medium. Findings and ad samples are available from Add Slide. Existing layouts retain their slides and edit keys when legacy ranking and gallery types are migrated.
+- An ad-sample slide supports 1–12 samples, two per presentation page. Images and captions stay with the period. Reducing the count hides later samples and restores them on increase. PDF and script-free previews show both samples on each page.
 - Dark charts use readable legend, axis and tooltip typography in the deck and standalone player. Chart rendering waits for the report font, and the dark editor focus, KPI changes and Other table row use dark-theme contrast colors.
 - The campaign-list subtitle shows the date range. The business name in each footer follows the slide group's name or the editable client name on the cover. The same footer appears in presentation and exports.
 - The compact brief header has a yellow kicker above a white report title and an enlarged client logo with display-only trimming.

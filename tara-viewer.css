@@ -94,6 +94,7 @@
   .story-content .tara-ranking>div{font-size:12px;padding:6px 0;gap:6px}
   .story-content .tara-findings article{padding:14px}
   .story-content .mock-stage{height:auto}
+  .story-content .tara-gallery .tara-picker{grid-area:2/1}
   .story-content .tara-picker{grid-area:2/1}
   .story-content .mock-platform{min-height:320px;overflow:hidden}
   .story-content .mock-mobile{height:280px;width:138px}
