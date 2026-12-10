@@ -594,15 +594,20 @@
   .tara-findings article{padding:26px}
   .tara-findings strong{font-size:39px}
   .tara-findings p{color:#c7bdd9;line-height:1.8}
-  .tara-gallery{grid-template-columns:1.55fr 1fr;position:relative}
+  .tara-gallery{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);position:relative}
   .tara-gallery .mock-item{grid-area:1/1;margin:0;grid-template-rows:minmax(0,1fr) 56px}
-  .tara-gallery .mock-item:last-child,.tara-gallery:has([value="2"]:checked) .mock-item:nth-child(2){visibility:hidden}
-  .tara-gallery:has([value="2"]:checked) .mock-item:last-child{visibility:visible}
-  .tara-picker{grid-area:1/2;align-self:center;display:grid;gap:12px;cursor:pointer;position:relative}
+  .tara-gallery .mock-item{visibility:hidden}
+  .tara-picker{grid-area:1/2;align-self:center;display:grid;gap:10px;overflow:auto;overscroll-behavior:contain;max-height:100%;padding:4px;position:relative}
   .tara-picker input{position:absolute;opacity:0}
-  .tara-picker span{display:block;cursor:pointer;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
-  .tara-picker input:checked+span{border-color:var(--bright);background:var(--panel)}
+  .tara-picker span{display:block;cursor:pointer;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--panel);overflow-wrap:anywhere}
+  .tara-picker input:checked+span{border-color:var(--bright);background:color-mix(in srgb,var(--panel),var(--bright) 12%)}
   .tara-picker input:focus-visible+span{outline:2px solid var(--bright)}
+  .gallery-print{grid-template-columns:repeat(var(--sample-cols),minmax(0,1fr));grid-template-rows:repeat(var(--sample-rows),minmax(0,1fr));gap:8px}
+  .gallery-print .mock-item{grid-template-rows:minmax(0,1fr) auto;gap:3px}
+  .gallery-print .mock-platform{position:relative;overflow:hidden}
+  .gallery-print .mock-device{position:absolute;top:50%;left:50%;margin:0;transform:translate(-50%,-50%) scale(var(--sample-scale))}
+  .gallery-print .mock-caption{font-size:13px;padding:2px 6px;max-height:2.8em;overflow:hidden}
+  .gallery-print .mock-caption:empty{display:none}
   .tara-findings h3{margin:12px 0 4px;color:#d4cbdc}
 
 </style>
@@ -1408,6 +1413,10 @@ const deliveryPart = R => R.parts.find(part => part.id === 'appliance-city');
 const addSlideTypes = R => deliveryPart(R) ? [...ADD_SLIDES,...Object.keys(deliveryReports)] : ADD_SLIDES;
 const isMockup = s => ['desktop','mobile','gallery'].includes(s.type);
 const MAX_SAMPLE_COUNT = 12;
+$('#slideCss').append(Array.from({length:MAX_SAMPLE_COUNT}, (_, i) => {
+  const slot = i + 1;
+  return `.tara-gallery:has(.tara-picker input[value="${slot}"]:checked) .mock-item[data-sample-slot="${slot}"]{visibility:visible}`;
+}).join('\n'));
 function sampleCount(value){
   const count = Number(value === '' ? 2 : value ?? 2);
   return Number.isFinite(count) ? Math.max(1, Math.min(MAX_SAMPLE_COUNT, Math.trunc(count))) : 2;
@@ -2286,7 +2295,7 @@ function deliveryPages(R,s,first){
 }
 function renderMockups(R, s, num, slots){
   const picker = s.type === 'gallery' && slots.length > 1 ? `<form class="tara-picker" aria-label="انتخاب نمونه تبلیغ">
-    ${slots.map((slot,i) => `<label><input type="radio" name="sample" value="${i+1}" ${i === 0 ? 'checked' : ''}><span>${esc(readShot(s.id,slot).caption || 'نمونهٔ تبلیغ ' + fa(slot))}</span></label>`).join('')}</form>` : '';
+    ${slots.map((slot,i) => `<label><input type="radio" name="sample" value="${slot}" ${i === 0 ? 'checked' : ''}><span>${esc(readShot(s.id,slot).caption || 'نمونهٔ تبلیغ ' + fa(slot))}</span></label>`).join('')}</form>` : '';
   return `<section class="slide">${slideHead(R, s, periodOf(dataFor(s)))}
     <div class="s-body"><div class="mock-stage${picker ? ' tara-gallery' : slots.length === 1 ? ' mock-single' : ''}">${picker}${slots.map(slot => {
       const shot = readShot(s.id, slot);
@@ -2295,17 +2304,12 @@ function renderMockups(R, s, num, slots){
         </div></div></div><figcaption class="mock-caption">${esc(shot.caption)}</figcaption></figure>`;
     }).join('')}</div></div>${slideFoot(R, s, num)}</section>`;
 }
-function galleryPages(R, s, first){
-  const slots = sampleSlots(s), pages = [];
-  for(let i = 0; i < slots.length; i += 2) pages.push(renderMockups(R,s,first + pages.length,slots.slice(i,i+2)));
-  return pages;
-}
 function renderSlide(R, s, num){
   switch(s.type){
     case 'briefOverview': case 'briefShares': case 'briefTable': return renderBrief(R,s,num);
     case 'findings': return s.source === 'file' ? renderKpis(R, s, num) : renderFindings(R, s, num);
     case 'publishers': case 'items': return renderTableSlide(R, s, num);
-    case 'desktop': case 'mobile': return renderMockups(R,s,num,sampleSlots(s));
+    case 'desktop': case 'mobile': case 'gallery': return renderMockups(R,s,num,sampleSlots(s));
     case 'cover': return renderCover(R, s);
     case 'campaigns': return renderTypesSlide(R, s, num);
     case 'kpis': return renderKpis(R, s, num);
@@ -2784,8 +2788,7 @@ function renderDeck(R){
   const hiddenCount = S.cfg.slides.length - slides.length;
   let nextPage = 1;
   const frames = s => {
-    const pages = s.type === 'gallery' ? galleryPages(R,s,nextPage) :
-      Object.hasOwn(deliveryReports,s.type) && s.source !== 'file' ? deliveryPages(R,s,nextPage) : [renderSlide(R,s,nextPage)];
+    const pages = Object.hasOwn(deliveryReports,s.type) && s.source !== 'file' ? deliveryPages(R,s,nextPage) : [renderSlide(R,s,nextPage)];
     nextPage += pages.length;
     return pages.map((html,i) => `<div class="s-frame" data-page="${i+1}" style="${themeVars(R)}">${html}</div>`).join('');
   };
@@ -4276,6 +4279,7 @@ async function openPresent(i){
     <button type="button" class="btn sm" data-p="next">بعدی</button><button type="button" class="btn sm" data-p="close">خروج (Esc)</button></div>`;
   document.body.appendChild(ov);
   ov.addEventListener('click', e => {
+    if(e.target.closest('.tara-picker')) return;
     const b = e.target.closest('[data-p]');
     if(b){ b.dataset.p === 'close' ? closePresent() : stepPresent(b.dataset.p === 'next' ? 1 : -1); return; }
     stepPresent(1);
@@ -4308,6 +4312,7 @@ function closePresent(){
 }
 document.addEventListener('keydown', e => {
   if(!$('#present')) return;
+  if(e.key !== 'Escape' && e.target.closest('.tara-picker')) return;
   if(e.key === 'Escape') closePresent();
   else if(['ArrowLeft', 'PageDown', ' ', 'Enter'].includes(e.key)){ e.preventDefault(); stepPresent(1); }
   else if(['ArrowRight', 'PageUp', 'Backspace'].includes(e.key)){ e.preventDefault(); stepPresent(-1); }
@@ -4334,8 +4339,14 @@ function fileBase(){
 function flattenGallery(slide){
   const gallery = slide.querySelector('.tara-gallery');
   if(!gallery) return;
-  gallery.classList.remove('tara-gallery');
+  gallery.classList.replace('tara-gallery','gallery-print');
   gallery.querySelector('.tara-picker')?.remove();
+  const count = gallery.children.length;
+  const cols = count <= 2 ? count : count <= 6 ? 3 : 4;
+  const rows = Math.ceil(count / cols);
+  gallery.style.setProperty('--sample-cols', cols);
+  gallery.style.setProperty('--sample-rows', rows);
+  gallery.style.setProperty('--sample-scale', Math.min(1, (1152 / cols - 12) / 496, (470 / rows - 34) / 360));
 }
 async function exportPdf(){
   const slides = await deckSnapshots();
