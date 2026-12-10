@@ -364,12 +364,17 @@ Appliance City slides read `Publishers - Total` and `Items - Total`. Count uniqu
   server `<id>|cfg.<t>`, `<id>|edits.<t>|<period>`, `<id>|tpls`). `cfgKey(R)` / `editsKey()` follow the open
   template; `switchTemplate` reloads. UI: picker in the toolbar (`templatePicker`), card «قالب‌های این گزارش» in
   settings (new as copy / blank, rename, open, copy, delete).
-- **Charts from an uploaded file**: a chart slide's «منبع دیتا» can be «فایل Excel یا CSV آپلودی»
-  (`slide.source = 'file'`, `slide.file = {name, sheets:{name:{headers, rows}}, sheet, labelCol, valueCols}`).
+- **Slides from an uploaded file**: KPI, chart and table slides, including their specialized layouts,
+  can choose «فایل Excel یا CSV آپلودی» under «منبع دیتا» (`slide.source = 'file'`,
+  `slide.file = {name, sheets:{name:{headers, rows}}, sheet, labelCol, valueCols, aggregate}`).
+  The table displays selected text and numeric columns in workbook row order. Excel export includes all rows.
+  Charts use a label column or row numbers and up to two selected numeric columns (one for a doughnut).
+  KPI cards sum numeric columns or show their first numeric value. Percent columns use the first value.
   Parsed in the browser with SheetJS 0.18.5 (cdnjs, loaded on first upload, `loadXlsx`/`readTableFile`):
   ≤ 10 sheets, ≤ 1000 rows, ≤ 30 columns, ≤ 8 MB; the header row is the first non-empty row. Numbers via
   `parseNum` (Persian digits, `,`/`٬`, `%`, «تومان», `(1,234)`). Metric ids `f:<colIndex>`; rows keep the file's
-  order. The data lives in `cfg` (so it travels with templates and the server store); report filters don't apply.
+  order. The file travels with the template and its server copy, within the template's storage limit.
+  Report filters apply only to the report's own sources.
 - Drag a slide group by its settings grip to reorder the groups and their members in the deck. Ungrouped slides retain their positions, and each group retains its internal slide order.
 - **Slide groups** (`cfg.slideGroups = [{id, name, campaigns?, parts?, period?}]`, card «گروه‌های اسلاید»; a slide
   joins with `slide.group`). A group's campaigns/parts/period apply to all its slides; a slide's own setting wins

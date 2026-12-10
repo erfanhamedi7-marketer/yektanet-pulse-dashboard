@@ -487,6 +487,7 @@
   .s-table td.n{text-align:left;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;}
   .s-table td.nm{font-weight:700;color:#15171C;max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .s-table td.nm.ltr{direction:ltr;text-align:right;}
+  .file-table th,.file-table td,.file-table td.n{white-space:normal;overflow-wrap:anywhere;}
   .s-table td.ix{color:#9A9DA8;font-weight:700;width:44px;}
   .s-table tr.tot td{background:#FAF7F0;font-weight:800;color:#15171C;border-bottom:none;}
   .s-table tr.tot td:first-child{border-radius:0 14px 14px 0;}
@@ -1212,7 +1213,7 @@ function baseMetricValue(id, t, all){
 function fmtMetric(def, v){
   if(v === null || v === undefined || !isFinite(v)) return '—';
   if(def.pct) return faPct(def.formula ? v * 100 : v);
-  return fa(v, def.formula ? 6 : 0);
+  return fa(v, def.formula || def.file ? 6 : 0);
 }
 function totals(rows){
   const t = {cost:0, impressions:0, clicks:0, sessions:0, installs:0, action:0};
@@ -1800,8 +1801,11 @@ function kpiGrid(n,tiles){
   return `<div class="kpi-grid ${rows >= 3 ? 'dense tiny' : rows > 1 && cols > 3 ? 'dense' : ''} ${cols >= 5 ? 'c5' : ''}" style="--cols:${cols};--th:${rows >= 3 ? 0 : rows > 1 ? 196 : 260}px">${tiles}</div>`;
 }
 function renderKpis(R, s, num){
-  const defs = defsById(R), d = dataFor(s);
-  const ms = (s.metrics || []).filter(id => defs[id] && defs[id].ok && !defs[id].groupOnly);
+  const file = s.source === 'file';
+  const f = file && fileSlideData(s);
+  const defs = file ? f?.defs || {} : defsById(R);
+  const d = file ? {t:f?.totals || {}, pt:null} : dataFor(s);
+  const ms = (file ? f?.ms || [] : s.metrics || []).filter(id => defs[id]?.ok && !defs[id].groupOnly);
   const tiles = ms.map(id => {
     const def = defs[id];
     const v = metricValue(id, d.t, d.t), pv = d.pt ? metricValue(id, d.pt, d.pt) : null;
@@ -1813,8 +1817,8 @@ function renderKpis(R, s, num){
       ${E('d:' + id, deltaHtml(def, v, pv, d), '', 'div')}
     </div>`;
   }).join('');
-  return `<section class="slide">${slideHead(R, s, periodOf(d))}
-    <div class="s-body">${ms.length ? kpiGrid(ms.length,tiles)
+  return `<section class="slide">${slideHead(R, s, file ? fileSourceLabel(s) : periodOf(d))}
+    <div class="s-body">${ms.length ? kpiGrid(ms.length,tiles) : file ? fileEmpty(s)
                            : '<div class="s-empty">متریکی برای این اسلاید انتخاب نشده</div>'}</div>
     ${slideFoot(R, num)}</section>`;
 }
@@ -1851,21 +1855,28 @@ function tableHtml(R, s, d, groups, metricIds, dim){
   return `<table class="s-table ${dense ? 'dense' : ''}"><thead><tr>${head}</tr></thead><tbody>${body}${other}${tot}</tbody></table>`;
 }
 function slideTableHtml(R, s){
+  if(s.source === 'file') return fileSlideTable(s);
   const defs = defsById(R), d = dataFor(s);
   const ms = (s.metrics || []).filter(id => defs[id] && defs[id].ok);
   const {dim, groups} = groupRows(R, d.rows, s.dim || 'medium');
   return !d.rows.length ? '<div class="s-empty">توی این بازه دیتایی نیست</div>' : tableHtml(R, s, d, groups, ms, dim);
 }
 function renderTableSlide(R, s, num){
-  const d = dataFor(s), body = slideTableHtml(R, s);
-  return `<section class="slide">${slideHead(R, s, periodOf(d))}<div class="s-body">${body}</div>${slideFoot(R, num)}</section>`;
+  const kicker = s.source === 'file' ? fileSourceLabel(s) : periodOf(dataFor(s));
+  return `<section class="slide">${slideHead(R, s, kicker)}<div class="s-body">${slideTableHtml(R, s)}</div>${slideFoot(R, num)}</section>`;
 }
-// ---------- Charts from an uploaded Excel / CSV file ----------
-// A chart slide may take its data from a file instead of the sheets
-// (slide.source = 'file', slide.file = {name, sheets:{name:{headers, rows}},
-// sheet, labelCol, valueCols}). The file is read once in the browser and kept
-// in the report's settings, so it travels with the template and the server copy.
+// ---------- Slides from an uploaded Excel / CSV file ----------
+// Keep parsed workbooks and column selections with the slide's template.
 const FILE_MAX_ROWS = 1000, FILE_MAX_COLS = 30, FILE_MAX_SHEETS = 10;
+const FILE_CONFIG_LIMIT = 1000000;
+const fileUploads = new WeakMap();
+const FILE_LAYOUT = {
+  kpis:'cards', findings:'cards', briefOverview:'cards', chart:'chart', ranking:'chart',
+  briefShares:'shares', table:'table', briefTable:'table', publishers:'table', items:'table'
+};
+const fileUsesLabels = s => ['chart','shares'].includes(FILE_LAYOUT[s.type]);
+const fileSourceLabel = s => s.file ? `منبع: ${s.file.name} · ${s.file.sheet}` : '';
+const fileEmpty = s => `<div class="s-empty">${s.file ? 'ستون‌های قابل نمایش را در تنظیمات این اسلاید انتخاب کن.' : 'فایل Excel یا CSV را از تنظیمات این اسلاید آپلود کن.'}</div>`;
 let xlsxLoading = null;
 function loadXlsx(){
   if(window.XLSX) return Promise.resolve(window.XLSX);
@@ -1883,7 +1894,7 @@ function parseNum(v){
   let t = String(v === null || v === undefined ? '' : v).trim().replace(/[۰-۹٠-٩]/g, c => FA_DIG[c]);
   if(!t) return null;
   const neg = /^\(.*\)$/.test(t);
-  t = t.replace(/[,٬\s٪%]|تومان|ریال|IRT|IRR/g, '').replace('٫', '.').replace(/^\((.*)\)$/, '$1');
+  t = t.replace(/[,٬\s٪%\u200e\u200f]|تومان|ریال|IRT|IRR/g, '').replace('٫', '.').replace('−', '-').replace(/^\((.*)\)$/, '$1');
   const n = Number(t);
   return isFinite(n) && t !== '' ? (neg ? -n : n) : null;
 }
@@ -1895,49 +1906,87 @@ async function readTableFile(file){
   const csv = /\.csv$/i.test(file.name) || /text\/csv/.test(file.type);
   const wb = csv ? X.read(new TextDecoder('utf-8').decode(buf).replace(/^\uFEFF/, ''), {type:'string'})
                  : X.read(buf, {type:'array'});
-  const sheets = {};
-  wb.SheetNames.slice(0, FILE_MAX_SHEETS).forEach(name => {
-    const grid = X.utils.sheet_to_json(wb.Sheets[name], {header:1, raw:false, defval:''})
-      .map(r => r.slice(0, FILE_MAX_COLS).map(c => String(c).slice(0, 120)));
+  if(wb.SheetNames.length > FILE_MAX_SHEETS) throw new Error('file_limits');
+  const sheets = Object.create(null);
+  wb.SheetNames.forEach(name => {
+    const grid = X.utils.sheet_to_json(wb.Sheets[name], {header:1, raw:false, defval:''});
     const start = grid.findIndex(r => r.some(c => c !== ''));
     if(start < 0) return;
-    const headers = grid[start].map((h, i) => h || ('ستون ' + (i + 1)));
-    const rows = grid.slice(start + 1).filter(r => r.some(c => c !== '')).slice(0, FILE_MAX_ROWS);
+    const rows = grid.slice(start + 1).filter(r => r.some(c => c !== ''));
+    if(rows.length > FILE_MAX_ROWS) throw new Error('file_limits');
+    const width = Math.max(grid[start].length, ...rows.map(row => row.length));
+    if(width > FILE_MAX_COLS) throw new Error('file_limits');
+    const headers = Array.from({length:width}, (_, i) => String(grid[start][i] || 'ستون ' + (i + 1)));
     sheets[name] = {headers, rows};
   });
   return sheets;
 }
-// Sensible first pick: the first column as labels, the next numeric columns as values.
-function guessFileColumns(table){
-  const numeric = table.headers.map((h, i) => table.rows.filter(r => parseNum(r[i]) !== null).length >= Math.max(1, table.rows.length / 2));
-  const labelCol = numeric.findIndex(n => !n) >= 0 ? numeric.findIndex(n => !n) : 0;
-  const valueCols = table.headers.map((h, i) => i).filter(i => i !== labelCol && numeric[i]).slice(0, 2);
+const fileColumnCache = new WeakMap();
+function fileColumns(table){
+  if(fileColumnCache.has(table)) return fileColumnCache.get(table);
+  const columns = table.headers.map((label, index) => {
+    const values = table.rows.map(row => String(row[index] ?? '').trim()).filter(cell => cell && !/^(?:[-–—]|#?n\/a)$/i.test(cell));
+    const numbers = values.map(parseNum);
+    const numeric = numbers.length > 0 && numbers.every(Number.isFinite);
+    const pct = numeric && values.every(cell => /[%٪]\s*$/.test(cell));
+    return {id:'f:' + index, index, label, sourceMetric:label, numeric, pct, file:true, good:1, ok:true};
+  });
+  fileColumnCache.set(table, columns);
+  return columns;
+}
+function guessFileColumns(table, s){
+  const columns = fileColumns(table), useLabels = fileUsesLabels(s);
+  const labelCol = columns.find(c => !c.numeric)?.index ?? (columns.length > 1 ? 0 : -1);
+  const valueCols = columns.filter(c => FILE_LAYOUT[s.type] === 'table' || (c.numeric && (!useLabels || c.index !== labelCol)))
+    .slice(0, useLabels ? 2 : 6).map(c => c.index);
   return {labelCol, valueCols};
 }
 function fileTable(s){
   const f = s && s.file;
-  return f && f.sheets ? f.sheets[f.sheet] || f.sheets[Object.keys(f.sheets)[0]] : null;
+  return f?.sheets && (Object.hasOwn(f.sheets, f.sheet) ? f.sheets[f.sheet] : Object.values(f.sheets)[0]);
 }
-function fileChartData(s){
+function selectedFileColumns(s, table){
+  const columns = fileColumns(table);
+  return (s.file.valueCols || []).map(index => columns[index]).filter(Boolean);
+}
+function fileSlideData(s){
   const tb = fileTable(s);
   if(!tb) return null;
-  const f = s.file, lc = +f.labelCol || 0;
-  const vcs = (f.valueCols || []).filter(i => i < tb.headers.length);
-  const defs = {};
-  vcs.forEach(i => { defs['f:' + i] = {id:'f:' + i, label:tb.headers[i], good:1, ok:true}; });
-  const groups = tb.rows.filter(r => String(r[lc] || '').trim() !== '').map((r, k) => ({
-    key:k, name:String(r[lc]).trim(), t:Object.fromEntries(vcs.map(i => ['f:' + i, parseNum(r[i])]))
-  }));
-  return {defs, ms:vcs.map(i => 'f:' + i), groups};
+  const lc = +s.file.labelCol || 0;
+  const columns = selectedFileColumns(s, tb).filter(c => FILE_LAYOUT[s.type] === 'chart' || c.numeric);
+  const groups = fileUsesLabels(s) ? tb.rows.flatMap((row, i) => {
+    const name = lc === -1 ? fa(i + 1) : String(row[lc] ?? '').trim();
+    return name ? [{name, t:Object.fromEntries(columns.map(c => [c.id, parseNum(row[c.index])]))}] : [];
+  }) : [];
+  const sums = FILE_LAYOUT[s.type] === 'chart' ? [] : columns.map(c => {
+    const values = tb.rows.map(row => parseNum(row[c.index])).filter(Number.isFinite);
+    return [c.id, c.pct || s.file.aggregate === 'first' ? values[0] ?? null : values.length ? values.reduce((a,b) => a + b, 0) : null];
+  });
+  return {defs:Object.fromEntries(columns.map(c => [c.id, c])), ms:columns.map(c => c.id), groups, totals:Object.fromEntries(sums)};
+}
+function fileSlideTable(s){
+  const tb = fileTable(s);
+  const columns = tb ? selectedFileColumns(s, tb) : [];
+  if(!columns.length || !tb.rows.length) return fileEmpty(s);
+  const shown = tb.rows.slice(0, s.maxRows || 10);
+  const heads = columns.map(c => `<th class="${c.numeric ? 'n' : ''}" data-card="${c.id}">${GRIP}${E('h:' + c.id, esc(c.label), '', 'span')}</th>`);
+  const rows = shown.map((row, i) => `<tr data-row="file-${i}">${columns.map((c, j) => {
+    const raw = String(row[c.index] ?? '');
+    const number = c.numeric ? parseNum(raw) : null;
+    const value = c.numeric ? formatManualNumbers(raw) : raw;
+    const sort = Number.isFinite(number) ? ` data-sort="${number}"` : '';
+    return `<td class="${c.numeric ? 'n' : ''}"${sort} data-excel-type="${c.numeric ? 'number' : 'text'}">${E('c:file-' + i + ':' + c.id, esc(value), '', 'span')}${j === 0 ? `<button type="button" class="row-x" data-hide="file-${i}" title="حذف این ردیف از اسلاید">×</button>` : ''}</td>`;
+  }).join('')}</tr>`);
+  return `<table class="s-table file-table ${shown.length > 8 || columns.length > 6 ? 'dense' : ''}"><thead><tr>${heads.join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 function renderChartSlide(R, s, num){
   if(s.source === 'file'){
-    const f = fileChartData(s);
+    const f = fileSlideData(s);
     const ok = f && f.groups.length && f.ms.length;
-    return `<section class="slide">${slideHead(R, s, s.file ? 'منبع: ' + s.file.name : '')}
+    return `<section class="slide">${slideHead(R, s, fileSourceLabel(s))}
       <div class="s-body">${ok ? `<div class="s-chart"><canvas data-chart="${esc(s.id)}"></canvas></div>
         ${E('note', '', 'توضیح نمودار (اختیاری)', 'div', 's-note')}`
-        : `<div class="s-empty">${s.file ? 'یه ستون عددی برای نمودار انتخاب کن (تنظیمات همین اسلاید)' : 'فایل Excel یا CSV رو از تنظیمات همین اسلاید آپلود کن'}</div>`}</div>
+        : fileEmpty(s)}</div>
       ${slideFoot(R, num)}</section>`;
   }
   const d = dataFor(s);
@@ -2097,15 +2146,22 @@ function briefShareChart(groups, id, def){
 }
 const briefScopes = [{id:'display',title:'کمپین‌های غیرارسالی'}, {id:'messages',title:'کمپین‌های ارسالی'}];
 function renderBrief(R,s,num){
-  const d = dataFor(s), defs = defsById(R);
+  const file = s.source === 'file';
+  const f = file && fileSlideData(s);
+  const d = file ? {t:f?.totals || {}, pt:null} : dataFor(s);
+  const defs = file ? f?.defs || {} : defsById(R);
   const overview = s.type === 'briefOverview';
-  const ids = (s.metrics || []).filter(id => defs[id]?.ok);
+  const ids = (file ? f?.ms || [] : s.metrics || []).filter(id => defs[id]?.ok);
   const cards = ids.filter(id => !defs[id].groupOnly).map(id => {
     const def = defs[id], value = metricValue(id,d.t,d.t);
     return `<div>${E('l:'+id,esc(def.label),'','span')}${E('v:'+id,esc(fmtMetric(def,value)),'','strong')}${def.money ? 'تومان' : ''}${E('d:'+id,deltaHtml(def,value,d.pt && metricValue(id,d.pt,d.pt),d),'','small')}</div>`;
   }).join('');
   let detail = '';
-  if(overview){
+  if(file){
+    if(s.type === 'briefTable') detail = fileSlideTable(s);
+    else if(s.type === 'briefShares') detail = ids.filter(id => !defs[id].pct).slice(0, 2).map(id => briefShareChart(f.groups,id,defs[id])).join('');
+    if(!cards && !detail) detail = fileEmpty(s);
+  }else if(overview){
     const scopes = [new Map(),new Map()];
     for(const row of d.rows){
       const scope = scopes[Number(isMessageCampaign(R,row))], medium = mediumOf(R,row.campaign);
@@ -2123,9 +2179,10 @@ function renderBrief(R,s,num){
     const groups = groupRows(R,d.rows,s.dim).groups;
     detail = [s.shareFirst || 'cost',s.shareSecond || 'clicks'].filter(id => defs[id]?.ok).map(id => briefShareChart(groups,id,defs[id])).join('');
   }else detail = slideTableHtml(R,s);
-  const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span','brief-kicker')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${esc(periodOf(d))}</div>
+  const kicker = file ? fileSourceLabel(s) : periodOf(d);
+  const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span','brief-kicker')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${esc(kicker)}</div>
     <div class="brief-logos"><div class="brief-logo-box brief-client-logo s-logo-btn" data-logo title="تغییر لوگوی مشتری">${logoHtml(R)}</div>
-    <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,periodOf(d));
+    <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,kicker);
   return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? '' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R,num)}</section>`;
 }
 function deliveryTable(headers, rows){
@@ -2193,7 +2250,9 @@ function deliveryPages(R,s,first){
 function renderSlide(R, s, num){
   switch(s.type){
     case 'briefOverview': case 'briefShares': case 'briefTable': return renderBrief(R,s,num);
-    case 'ranking': case 'findings': return renderTaraInsights(R, s, num);
+    case 'ranking': return s.source === 'file' ? renderChartSlide(R, s, num) : renderTaraInsights(R, s, num);
+    case 'findings': return s.source === 'file' ? renderKpis(R, s, num) : renderTaraInsights(R, s, num);
+    case 'publishers': case 'items': return renderTableSlide(R, s, num);
     case 'desktop': case 'mobile': {
       const gallery = s.id === 'gallery';
       const picker = gallery ? `<form class="tara-picker" aria-label="انتخاب نمونه تبلیغ">
@@ -2234,7 +2293,7 @@ function drawChart(R, s, canvas){
   let defs, ms, groups, all;
   if(s.source === 'file'){
     // An uploaded file: its rows in their own order, nothing grouped away.
-    const f = fileChartData(s);
+    const f = fileSlideData(s);
     if(!f) return null;
     defs = f.defs; groups = f.groups; all = {};
     ms = f.ms.slice(0, s.chart === 'doughnut' ? 1 : 2);
@@ -2253,9 +2312,9 @@ function drawChart(R, s, canvas){
     }
   }
   if(!ms.length) return null;
-  const spec = {type:s.chart || 'combo', th, labels:groups.map(g => g.name),
+  const spec = {type:s.chart || (s.type === 'ranking' ? 'hbar' : 'combo'), th, labels:groups.map(g => g.name),
     series:ms.map(id => ({label:defs[id].label, pct:!!defs[id].pct, formula:!!defs[id].formula,
-      money:!!defs[id].money, values:groups.map(g => metricValue(id, g.t, all))}))};
+      file:!!defs[id].file, money:!!defs[id].money, values:groups.map(g => metricValue(id, g.t, all))}))};
   const chart = renderChartSpec(canvas, spec);
   chartSpecs.set(canvas, spec);
   return chart;
@@ -2679,7 +2738,7 @@ function renderDeck(R){
   const hiddenCount = S.cfg.slides.length - slides.length;
   let nextPage = 1;
   const frames = s => {
-    const pages = Object.hasOwn(deliveryReports,s.type) ? deliveryPages(R,s,nextPage) : [renderSlide(R,s,nextPage)];
+    const pages = Object.hasOwn(deliveryReports,s.type) && s.source !== 'file' ? deliveryPages(R,s,nextPage) : [renderSlide(R,s,nextPage)];
     nextPage += pages.length;
     return pages.map((html,i) => `<div class="s-frame" data-page="${i+1}" style="${themeVars(R)}">${html}</div>`).join('');
   };
@@ -2733,7 +2792,7 @@ function renderDeck(R){
     applyEdits(slideEl, sid);
     const s = S.cfg.slides.find(x => x.id === sid);
     const table = slideEl.querySelector('.s-table');
-    if(table && !Object.hasOwn(deliveryReports,s.type)) table.excelTable = () => {
+    if(table && (s.source === 'file' || !Object.hasOwn(deliveryReports,s.type))) table.excelTable = () => {
       const container = document.createElement('div');
       container.innerHTML = slideTableHtml(R, {...s, maxRows:Infinity});
       applyEdits(container, sid);
@@ -2879,7 +2938,10 @@ function wireDeck(R){
       const s = S.cfg.slides.find(x => x.id === sid);
       // The dimension column has no handle (no data-card) and stays first.
       const ids = Array.from(grid.children).map(c => c.dataset.card).filter(Boolean);
-      if(s.type === 'kpis' || s.type === 'table') s.metrics = [...ids, ...(s.metrics || []).filter(id => !ids.includes(id))];
+      if(s.source === 'file'){
+        const order = ids.map(id => Number(id.slice(2)));
+        s.file.valueCols = [...order, ...s.file.valueCols.filter(index => !order.includes(index))];
+      }else if(s.type === 'kpis' || s.type === 'table') s.metrics = [...ids, ...(s.metrics || []).filter(id => !ids.includes(id))];
       else s.tileOrder = ids;
       saveCfg();
       renderDeck(R);
@@ -3089,9 +3151,13 @@ function renderSettings(R){
     const metBox = m => `<label class="check"><input type="checkbox" data-s="${i}" data-metric="${esc(m.id)}" ${(s.metrics || []).includes(m.id) ? 'checked' : ''}>${esc(m.label)}</label>`;
     const usable = defs.filter(m => m.ok && !(m.groupOnly && ['kpis','briefOverview','briefShares'].includes(s.type)));
     const extras = usable.filter(m => m.extra);
-    const fileSrc = s.type === 'chart' && s.source === 'file';
+    const fileLayout = FILE_LAYOUT[s.type];
+    const fileSrc = !!fileLayout && s.source === 'file';
     const tb = fileSrc ? fileTable(s) : null;
-    const srcBlock = s.type !== 'chart' ? '' : `
+    const usesLabels = fileUsesLabels(s);
+    const hasFileCards = fileLayout === 'cards' || fileLayout === 'shares' || s.type === 'briefTable';
+    const columns = tb ? fileColumns(tb).filter(c => fileLayout === 'table' || (c.index !== (usesLabels ? +s.file.labelCol : -1) && (c.numeric || (s.file.valueCols || []).includes(c.index)))) : [];
+    const srcBlock = !fileLayout ? '' : `
       <div class="field"><span>منبع دیتا</span><select class="inp" data-s="${i}" data-prop="source" style="max-width:340px">
         <option value="sheet" ${fileSrc ? '' : 'selected'}>شیت‌های همین گزارش</option>
         <option value="file" ${fileSrc ? 'selected' : ''}>فایل Excel یا CSV آپلودی</option></select></div>
@@ -3104,29 +3170,33 @@ function renderSettings(R){
         ${s.file && tb ? `<div class="row">
           ${Object.keys(s.file.sheets).length > 1 ? `<label class="field"><span>شیت</span><select class="inp" data-s="${i}" data-prop="fsheet">
             ${Object.keys(s.file.sheets).map(n => `<option value="${esc(n)}" ${n === s.file.sheet ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
-          <label class="field"><span>ستون برچسب‌ها (محور)</span><select class="inp" data-s="${i}" data-prop="flabel">
-            ${tb.headers.map((h, ci) => `<option value="${ci}" ${ci === +s.file.labelCol ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></label>
+          ${usesLabels ? `<label class="field"><span>ستون برچسب‌ها</span><select class="inp" data-s="${i}" data-prop="flabel">
+            <option value="-1" ${+s.file.labelCol === -1 ? 'selected' : ''}>شمارهٔ ردیف</option>
+            ${tb.headers.map((h, ci) => `<option value="${ci}" ${ci === +s.file.labelCol ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></label>` : ''}
+          ${hasFileCards ? `<label class="field"><span>محاسبهٔ کارت‌ها</span><select class="inp" data-s="${i}" data-prop="faggregate">
+            <option value="sum" ${s.file.aggregate === 'first' ? '' : 'selected'}>جمع ردیف‌ها</option>
+            <option value="first" ${s.file.aggregate === 'first' ? 'selected' : ''}>اولین مقدار ستون</option></select></label>` : ''}
         </div>
-        <div class="field"><span>ستون‌های عددی (نمودار: دو تای اول؛ دایره‌ای: فقط اولی)</span><div class="metric-checks">
-          ${tb.headers.map((h, ci) => ci === +s.file.labelCol ? '' : `<label class="check"><input type="checkbox" data-s="${i}" data-fval="${ci}" ${(s.file.valueCols || []).includes(ci) ? 'checked' : ''}>${esc(h)}</label>`).join('')}
-        </div></div>` : ''}
+        <div class="field"><span>${fileLayout === 'table' ? 'ستون‌های جدول' : 'ستون‌های عددی'}${fileLayout === 'chart' ? ' (نمودار: دو تای اول؛ دایره‌ای: فقط اولی)' : ''}</span><div class="metric-checks">
+          ${columns.map(c => `<label class="check"><input type="checkbox" data-s="${i}" data-fval="${c.index}" ${(s.file.valueCols || []).includes(c.index) ? 'checked' : ''}>${esc(c.label)}</label>`).join('') || '<span class="hint">ستون عددی پیدا نشد.</span>'}
+        </div></div>${hasFileCards && columns.some(c => c.pct) ? '<p class="hint">برای ستون درصد، کارت اولین مقدار را نمایش می‌دهد.</p>' : ''}` : ''}
       </div>` : ''}`;
-    const mets = Object.hasOwn(deliveryReports,s.type) ? `<div class="field"><span>ستون‌های جدول جزئیات</span><div class="metric-checks">
+    const mets = fileSrc ? '' : Object.hasOwn(deliveryReports,s.type) ? `<div class="field"><span>ستون‌های جدول جزئیات</span><div class="metric-checks">
       ${Object.entries(deliveryColumns(s)).map(([key,title]) => `<label class="check"><input type="checkbox" data-s="${i}" data-delivery-column="${key}" ${selectedDeliveryColumns(s).includes(key) ? 'checked' : ''}>${esc(title)}</label>`).join('')}
-      </div></div>` : isMockup(s) || ['cover', 'text', 'campaigns', 'section', 'ranking', 'findings'].includes(s.type) || fileSrc ? '' : `
+      </div></div>` : isMockup(s) || ['cover', 'text', 'campaigns', 'section', 'ranking', 'findings'].includes(s.type) ? '' : `
       <div class="field"><span>متریک‌ها${s.type === 'chart' ? ' (نمودار: دو تای اول؛ دایره‌ای: فقط اولی)' : ''}</span><div class="metric-checks">
         ${usable.filter(m => !m.extra).map(metBox).join('')}
       </div></div>
       ${extras.length ? `<div class="field"><span>ستون‌های دیگه‌ی شیت</span><div class="metric-checks">${extras.map(metBox).join('')}</div></div>` : ''}`;
-    const dims = (s.type === 'chart' && !fileSrc) || ['table','briefShares','briefTable'].includes(s.type) ? `<div class="field"><span>بُعد</span><select class="inp" data-s="${i}" data-prop="dim">
+    const dims = !fileSrc && ['chart','table','briefShares','briefTable'].includes(s.type) ? `<div class="field"><span>بُعد</span><select class="inp" data-s="${i}" data-prop="dim">
         ${dimDefs(R).map(dm => `<option value="${dm.id}" ${s.dim === dm.id ? 'selected' : ''}>${esc(dm.label)}</option>`).join('')}</select></div>` : '';
     const level = s.type === 'campaigns' ? `<div class="field"><span>چی لیست بشه</span><select class="inp" data-s="${i}" data-prop="level">
         ${Object.entries(LIST_LEVELS).map(([k, v]) => `<option value="${k}" ${(s.level === 'campaign' ? 'campaign' : 'medium') === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>` : '';
     const ctype = s.type === 'chart' ? `<div class="field"><span>نوع نمودار</span><select class="inp" data-s="${i}" data-prop="chart">
         ${Object.entries(CHART_TYPES).map(([k, v]) => `<option value="${k}" ${s.chart === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>` : '';
-    const rows = ['table','briefTable'].includes(s.type) ? `<div class="field"><span>حداکثر ردیف</span>
+    const rows = ['table','briefTable'].includes(s.type) || (fileSrc && fileLayout === 'table') ? `<div class="field"><span>حداکثر ردیف</span>
         <input class="inp" type="number" min="2" max="20" data-s="${i}" data-prop="maxRows" value="${esc(s.maxRows || 10)}"></div>` : '';
-    const tcol = s.type === 'table' && s.dim === 'campaign' ? `<label class="check" style="flex:0 0 auto;margin-bottom:14px"><input type="checkbox" data-s="${i}" data-prop="typeCol" ${s.typeCol ? 'checked' : ''}>ستون «نوع کمپین»</label>` : '';
+    const tcol = !fileSrc && s.type === 'table' && s.dim === 'campaign' ? `<label class="check" style="flex:0 0 auto;margin-bottom:14px"><input type="checkbox" data-s="${i}" data-prop="typeCol" ${s.typeCol ? 'checked' : ''}>ستون «نوع کمپین»</label>` : '';
     const cols = s.type === 'text' ? `<div class="field"><span>تعداد ستون</span><select class="inp" data-s="${i}" data-prop="ncols">
         ${[1, 2, 3].map(n => `<option value="${n}" ${(s.cols || []).length === n ? 'selected' : ''}>${fa(n)}</option>`).join('')}</select></div>` : '';
     const own = Array.isArray(s.campaigns);
@@ -3161,9 +3231,9 @@ function renderSettings(R){
       <div class="body">
         ${s.type === 'cover' ? '<p class="hint">عنوان، برچسب و لوگوی جلد از بخش «عنوان و ظاهر» بالا میاد؛ روی خود اسلاید هم قابل ویرایشه.</p>'
           : `<div class="row"><div class="field"><span>عنوان اسلاید</span><input class="inp" data-s="${i}" data-prop="title" value="${esc(s.title)}"></div>${dims}${level}${ctype}${rows}${tcol}${cols}</div>`}
-        ${s.type === 'briefShares' ? `<div class="row">${['shareFirst','shareSecond'].map((key,j) => `<label class="field"><span>شاخص نمودار سهم ${fa(j+1)}</span><select class="inp" data-s="${i}" data-prop="${key}">${defs.filter(m => m.ok && !m.pct && !m.formula && (['cost','impressions','clicks','sessions','actions','installs'].includes(m.id) || m.id.startsWith('x:'))).map(m => `<option value="${esc(m.id)}" ${m.id === (s[key] || ['cost','clicks'][j]) ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
-        ${s.type === 'briefOverview' ? `<div class="field"><span>بخش‌های قابل نمایش در نمای کلی</span><div class="metric-checks">${briefScopes.map(({id,title}) => `<label class="check"><input type="checkbox" data-s="${i}" data-brief-scope="${id}" ${s.scopeVisible?.[id] !== false ? 'checked' : ''}>${esc(title)}</label>`).join('')}</div><p class="hint">برای تغییر عنوان، نام مدیوم یا تعداد کمپین، در حالت ویرایش روی متن آن کلیک کن.</p></div>` : ''}
-        ${s.segment ? '<p class="hint">تفکیک ارسالی و غیرارسالی از نام و نوع کمپین انجام می‌شود. برای تعیین کمپین‌های این بخش، انتخاب دستی را فعال کن.</p>' : ''}
+        ${!fileSrc && s.type === 'briefShares' ? `<div class="row">${['shareFirst','shareSecond'].map((key,j) => `<label class="field"><span>شاخص نمودار سهم ${fa(j+1)}</span><select class="inp" data-s="${i}" data-prop="${key}">${defs.filter(m => m.ok && !m.pct && !m.formula && (['cost','impressions','clicks','sessions','actions','installs'].includes(m.id) || m.id.startsWith('x:'))).map(m => `<option value="${esc(m.id)}" ${m.id === (s[key] || ['cost','clicks'][j]) ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
+        ${!fileSrc && s.type === 'briefOverview' ? `<div class="field"><span>بخش‌های قابل نمایش در نمای کلی</span><div class="metric-checks">${briefScopes.map(({id,title}) => `<label class="check"><input type="checkbox" data-s="${i}" data-brief-scope="${id}" ${s.scopeVisible?.[id] !== false ? 'checked' : ''}>${esc(title)}</label>`).join('')}</div><p class="hint">برای تغییر عنوان، نام مدیوم یا تعداد کمپین، در حالت ویرایش روی متن آن کلیک کن.</p></div>` : ''}
+        ${!fileSrc && s.segment ? '<p class="hint">تفکیک ارسالی و غیرارسالی از نام و نوع کمپین انجام می‌شود. برای تعیین کمپین‌های این بخش، انتخاب دستی را فعال کن.</p>' : ''}
         ${isMockup(s) ? mockUpload(s) : ''}${srcBlock}${mets}${camps}
         ${slideGroupsOf().length ? `<div class="field"><span>گروه اسلاید${slideGroupOf(s) ? ' — فیلترهای گروه برای این اسلاید اعمال می‌شن مگه اینکه خود اسلاید تنظیم خودش رو داشته باشه' : ''}</span>
           <select class="inp" data-s="${i}" data-prop="group" style="max-width:340px"><option value="">بدون گروه</option>
@@ -3364,7 +3434,7 @@ function renderSettings(R){
         <button type="button" class="btn danger" id="cfgReset">برگشت به ساختار پیش‌فرض</button>
       </div>
       <input type="file" id="cfgFile" accept="application/json,.json" hidden>
-      <input type="file" id="chartFile" accept=".xlsx,.xls,.csv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <input type="file" id="slideFile" accept=".xlsx,.xls,.csv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
     </section>
   </div>`;
   $('#deckActions').innerHTML = `${templatePicker(R, 'settings')}<a class="btn primary" href="#${esc(R.id)}">${ICON.play}<span class="t">دیدن گزارش</span></a>`;
@@ -3691,21 +3761,24 @@ function wireSettings(R){
       s.campaigns = Array.from(set);
       syncSlideNames(el.dataset.s);
     }else if(el.dataset.prop === 'source'){
+      fileUploads.delete(s);
       s.source = el.value;
       saveCfg(); rerender(['set-' + s.id]); return;
     }else if(el.dataset.prop === 'fsheet'){
       s.file.sheet = el.value;
-      Object.assign(s.file, guessFileColumns(fileTable(s)));
+      Object.assign(s.file, guessFileColumns(fileTable(s), s));
       saveCfg(); rerender(['set-' + s.id]); return;
     }else if(el.dataset.prop === 'flabel'){
       s.file.labelCol = +el.value;
       s.file.valueCols = (s.file.valueCols || []).filter(c => c !== +el.value);
       saveCfg(); rerender(['set-' + s.id]); return;
+    }else if(el.dataset.prop === 'faggregate'){
+      s.file.aggregate = el.value;
     }else if(el.dataset.fval !== undefined){
       const set = new Set(s.file.valueCols || []);
       el.checked ? set.add(+el.dataset.fval) : set.delete(+el.dataset.fval);
-      // Kept in the file's column order: the first two drawn are the leftmost.
-      s.file.valueCols = Array.from(set).sort((a, b) => a - b);
+      s.file.valueCols = Array.from(set);
+      if(FILE_LAYOUT[s.type] === 'chart') s.file.valueCols.sort((a,b) => a - b);
       saveCfg(); return;
     }else if(el.dataset.prop === 'group'){
       if(el.value) s.group = el.value; else delete s.group;
@@ -3836,36 +3909,57 @@ function wireSettings(R){
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', up);
   });
-  // Uploading a file for a chart slide.
+  // Keep the upload tied to this slide even if the settings are reordered.
   $$('[data-fileup]').forEach(b => b.addEventListener('click', () => {
-    const inp = $('#chartFile');
-    inp.dataset.slide = b.dataset.fileup;
+    const inp = $('#slideFile');
+    inp.dataset.slide = cfg.slides[+b.dataset.fileup].id;
     inp.value = '';
     inp.click();
   }));
-  $('#chartFile').addEventListener('change', async e => {
+  $('#slideFile').addEventListener('change', async e => {
     const file = e.target.files && e.target.files[0];
-    const sl = cfg.slides[+e.target.dataset.slide];
+    const sl = cfg.slides.find(s => s.id === e.target.dataset.slide);
     if(!file || !sl) return;
     if(file.size > 8 * 1024 * 1024){ toast('فایل بزرگ‌تر از ۸ مگابایته'); return; }
+    const request = {};
+    fileUploads.set(sl, request);
+    const active = () => cfg === S.cfg && cfg.slides.includes(sl) && fileUploads.get(sl) === request;
     setStatus('loading', 'در حال خوندن فایل…');
     try{
       const sheets = await readTableFile(file);
+      if(!active()) return;
       const names = Object.keys(sheets);
-      if(!names.length){ toast('توی این فایل جدولی پیدا نشد'); setStatus('live', 'آماده'); return; }
-      sl.file = {name:file.name, sheets, sheet:names[0], ...guessFileColumns(sheets[names[0]])};
-      sl.source = 'file';
+      if(!names.length){ toast('توی این فایل جدولی پیدا نشد'); return; }
+      const sheet = names[0];
+      const parsed = {name:file.name, sheets, sheet, ...guessFileColumns(sheets[sheet], sl)};
+      const updated = {...sl, file:parsed, source:'file'};
+      const slides = cfg.slides.map(s => s === sl ? updated : s);
+      if(JSON.stringify({...cfg, slides}).length > FILE_CONFIG_LIMIT){
+        toast('حجم داده‌های این قالب زیاد است. فایل کوچک‌تر یا قالب دیگری را انتخاب کن.');
+        return;
+      }
+      Object.assign(sl, updated);
       saveCfg();
-      toast(`«${file.name}» خونده شد — ${fa(sheets[names[0]].rows.length)} ردیف`);
-      rerender(['set-' + sl.id]);
+      toast(`«${file.name}» خونده شد — ${fa(sheets[sheet].rows.length)} ردیف`);
+      if($('#slideFile')) rerender(['set-' + sl.id]);
+      else if($('#deck')) renderDeck(R);
     }catch(err){
-      toast(err.message === 'xlsx' ? 'کتابخونه‌ی Excel لود نشد — اینترنت رو چک کن' : 'این فایل خونده نشد — Excel (xlsx/xls) یا CSV باشه');
+      if(!active()) return;
+      if(err.message === 'file_limits') toast('حد فایل ۱۰ شیت و در هر شیت ۱۰۰۰ ردیف داده و ۳۰ ستون است.');
+      else if(err.message === 'xlsx') toast('کتابخونه‌ی Excel لود نشد — اینترنت رو چک کن');
+      else toast('این فایل خونده نشد — Excel (xlsx/xls) یا CSV باشه');
+    }finally{
+      if(active()){
+        fileUploads.delete(sl);
+        if(remote.state === 'off') syncStatus('off');
+        else if(!remote.pending.size) setStatus('live', 'آماده');
+      }
     }
-    setStatus('live', 'آماده');
   });
   $$('[data-filedel]').forEach(b => b.addEventListener('click', () => {
     const sl = cfg.slides[+b.dataset.filedel];
     if(!confirm(`فایل «${sl.file.name}» از این اسلاید حذف بشه؟`)) return;
+    fileUploads.delete(sl);
     delete sl.file;
     saveCfg(); rerender(['set-' + sl.id]);
   }));

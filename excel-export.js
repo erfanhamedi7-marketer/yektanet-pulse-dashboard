@@ -18,7 +18,8 @@
     const text = copy.textContent.trim();
     const number = text.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
       .replace(/[,٬\u200e\u200f]/g, '').replace('٫', '.').replace('−', '-');
-    if (cell.tagName === 'TD' && cell.cellIndex > 0 && /^[+-]?\d+(\.\d+)?[٪%]?$/.test(number)) {
+    const numeric = cell.dataset.excelType ? cell.dataset.excelType === 'number' : cell.cellIndex > 0;
+    if (cell.tagName === 'TD' && numeric && /^[+-]?\d+(\.\d+)?[٪%]?$/.test(number)) {
       if (/[٪%]$/.test(number)) return {value: Number(number.slice(0,-1))/100, percent:true};
       return {value:Number(number)};
     }
