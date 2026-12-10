@@ -1443,7 +1443,7 @@ function defaultSlides(R){
 }
 function defaultCfg(){
   return {v:2, period:{preset:'lastWeek'}, compare:true, campaigns:null, title:'گزارش عملکرد کمپین‌ها',
-          kicker:'', actionLabel:'', logo:null, mediums:{}, groups:[], formulas:[], slides:null, tpl:{}, tplSavedAt:null};
+          kicker:'', actionLabel:'', logo:null, mediums:{}, groups:[], formulas:[], enabledMetrics:null, slides:null, tpl:{}, tplSavedAt:null};
 }
 function loadCfg(R){
   const cfg = Object.assign(defaultCfg(), store.get(cfgKey(R), {}));
@@ -3108,7 +3108,10 @@ function renderSettings(R){
     return;
   }
   const cfg = S.cfg, defs = metricDefs(R), d = S.data;
-  const operands = defs.filter(m => m.ok && !m.groupOnly && !m.formula)
+  const available = defs.filter(m => m.ok);
+  const selectedMetrics = new Set(Array.isArray(cfg.enabledMetrics) ? cfg.enabledMetrics : available.map(m => m.id));
+  const slideMetrics = available.filter(m => selectedMetrics.has(m.id));
+  const operands = available.filter(m => !m.groupOnly && !m.formula)
     .map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
   const per = cfg.period || {preset:'lastWeek'};
   const win = d.win || {from:R.minDate, to:R.maxDate};
@@ -3149,7 +3152,8 @@ function renderSettings(R){
   };
   const slideOpts = (s, i) => {
     const metBox = m => `<label class="check"><input type="checkbox" data-s="${i}" data-metric="${esc(m.id)}" ${(s.metrics || []).includes(m.id) ? 'checked' : ''}>${esc(m.label)}</label>`;
-    const usable = defs.filter(m => m.ok && !(m.groupOnly && ['kpis','briefOverview','briefShares'].includes(s.type)));
+    const usable = slideMetrics.filter(m => !(m.groupOnly && ['kpis','briefOverview','briefShares'].includes(s.type)));
+    const standard = usable.filter(m => !m.extra);
     const extras = usable.filter(m => m.extra);
     const fileLayout = FILE_LAYOUT[s.type];
     const fileSrc = !!fileLayout && s.source === 'file';
@@ -3183,10 +3187,11 @@ function renderSettings(R){
       </div>` : ''}`;
     const mets = fileSrc ? '' : Object.hasOwn(deliveryReports,s.type) ? `<div class="field"><span>ستون‌های جدول جزئیات</span><div class="metric-checks">
       ${Object.entries(deliveryColumns(s)).map(([key,title]) => `<label class="check"><input type="checkbox" data-s="${i}" data-delivery-column="${key}" ${selectedDeliveryColumns(s).includes(key) ? 'checked' : ''}>${esc(title)}</label>`).join('')}
-      </div></div>` : isMockup(s) || ['cover', 'text', 'campaigns', 'section', 'ranking', 'findings'].includes(s.type) ? '' : `
-      <div class="field"><span>متریک‌ها${s.type === 'chart' ? ' (نمودار: دو تای اول؛ دایره‌ای: فقط اولی)' : ''}</span><div class="metric-checks">
-        ${usable.filter(m => !m.extra).map(metBox).join('')}
-      </div></div>
+      </div></div>` : isMockup(s) || ['cover', 'text', 'campaigns', 'section', 'ranking', 'findings'].includes(s.type) ? '' : !usable.length ?
+      '<p class="hint">برای انتخاب متریک‌های این اسلاید، در بخش «اسم متریک‌ها» تیکشان را بزن.</p>' : `
+      ${standard.length ? `<div class="field"><span>متریک‌ها${s.type === 'chart' ? ' (نمودار: دو تای اول؛ دایره‌ای: فقط اولی)' : ''}</span><div class="metric-checks">
+        ${standard.map(metBox).join('')}
+      </div></div>` : ''}
       ${extras.length ? `<div class="field"><span>ستون‌های دیگه‌ی شیت</span><div class="metric-checks">${extras.map(metBox).join('')}</div></div>` : ''}`;
     const dims = !fileSrc && ['chart','table','briefShares','briefTable'].includes(s.type) ? `<div class="field"><span>بُعد</span><select class="inp" data-s="${i}" data-prop="dim">
         ${dimDefs(R).map(dm => `<option value="${dm.id}" ${s.dim === dm.id ? 'selected' : ''}>${esc(dm.label)}</option>`).join('')}</select></div>` : '';
@@ -3225,13 +3230,21 @@ function renderSettings(R){
         ${slideNameBlock(s, i, opts.filter(o => (o.active || ownSet.has(o.key)) && (!only || only.includes(o.part.id))))}
         <div class="camp-list sm">${opts.filter(o => (o.active || ownSet.has(o.key)) && (!only || only.includes(o.part.id))).map(o => campRow(o, ownSet.has(o.key), `data-s="${i}" data-scamp`)).join('')
           || '<div class="camp-row"><span></span><span>توی این بازه کمپینی نیست</span></div>'}</div>` : ''}`;
+    const shareDefs = !fileSrc && s.type === 'briefShares' ? slideMetrics.filter(m => !m.pct && !m.formula &&
+      (['cost','impressions','clicks','sessions','actions','installs'].includes(m.id) || m.id.startsWith('x:'))) : [];
+    const shareFields = shareDefs.length ? `<div class="row">${['shareFirst','shareSecond'].map((key,j) => {
+      const current = s[key] || ['cost','clicks'][j];
+      return `<label class="field"><span>شاخص نمودار سهم ${fa(j+1)}</span><select class="inp" data-s="${i}" data-prop="${key}">
+        ${shareDefs.some(m => m.id === current) ? '' : '<option selected disabled value="">متریک فعلی خارج از فهرست است</option>'}
+        ${shareDefs.map(m => `<option value="${esc(m.id)}" ${m.id === current ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>`;
+    }).join('')}</div>` : '';
     return `<details class="slide-set ${s.on === false ? 'off' : ''}" id="set-${esc(s.id)}" ${S.focusSlide === s.id ? 'open' : ''}>
       <summary><button type="button" class="slide-grip" data-setgrip title="بکش تا ترتیب اسلاید عوض بشه" aria-label="جابه‌جا کردن اسلاید" onclick="event.preventDefault()">⠿</button><span class="num">${fa(i + 1)}</span><span class="t">${esc(s.title || SLIDE_TYPES[s.type])}<span class="ty">${esc(SLIDE_TYPES[s.type])}${ownPer ? ' — بازه‌ی جدا' : ''}${own ? ' — کمپین‌های انتخابی' : ''}${only ? ' — فقط ' + esc(partsLabel(R, s)) : ''}</span></span>
         <label class="check" onclick="event.stopPropagation()"><input type="checkbox" data-s="${i}" data-prop="on" ${s.on !== false ? 'checked' : ''}>نمایش</label></summary>
       <div class="body">
         ${s.type === 'cover' ? '<p class="hint">عنوان، برچسب و لوگوی جلد از بخش «عنوان و ظاهر» بالا میاد؛ روی خود اسلاید هم قابل ویرایشه.</p>'
           : `<div class="row"><div class="field"><span>عنوان اسلاید</span><input class="inp" data-s="${i}" data-prop="title" value="${esc(s.title)}"></div>${dims}${level}${ctype}${rows}${tcol}${cols}</div>`}
-        ${!fileSrc && s.type === 'briefShares' ? `<div class="row">${['shareFirst','shareSecond'].map((key,j) => `<label class="field"><span>شاخص نمودار سهم ${fa(j+1)}</span><select class="inp" data-s="${i}" data-prop="${key}">${defs.filter(m => m.ok && !m.pct && !m.formula && (['cost','impressions','clicks','sessions','actions','installs'].includes(m.id) || m.id.startsWith('x:'))).map(m => `<option value="${esc(m.id)}" ${m.id === (s[key] || ['cost','clicks'][j]) ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
+        ${shareFields}
         ${!fileSrc && s.type === 'briefOverview' ? `<div class="field"><span>بخش‌های قابل نمایش در نمای کلی</span><div class="metric-checks">${briefScopes.map(({id,title}) => `<label class="check"><input type="checkbox" data-s="${i}" data-brief-scope="${id}" ${s.scopeVisible?.[id] !== false ? 'checked' : ''}>${esc(title)}</label>`).join('')}</div><p class="hint">برای تغییر عنوان، نام مدیوم یا تعداد کمپین، در حالت ویرایش روی متن آن کلیک کن.</p></div>` : ''}
         ${!fileSrc && s.segment ? '<p class="hint">تفکیک ارسالی و غیرارسالی از نام و نوع کمپین انجام می‌شود. برای تعیین کمپین‌های این بخش، انتخاب دستی را فعال کن.</p>' : ''}
         ${isMockup(s) ? mockUpload(s) : ''}${srcBlock}${mets}${camps}
@@ -3397,11 +3410,12 @@ function renderSettings(R){
       <div class="set-foot" style="margin-top:10px"><button type="button" class="btn sm" id="sgroupAdd">+ گروه اسلاید تازه</button></div>
     </section>
 
-    <section class="card"><h3>اسم متریک‌ها</h3><p class="hint">اسمی که هر متریک تو همه‌ی اسلایدها (کارت‌ها، سرستون جدول‌ها، نمودارها، متن تحلیل) و تو لیست‌های تنظیمات می‌گیره. خالی = اسم پیش‌فرض. «هزینه به ازای …» خودش از اسم جدید پیروی می‌کنه مگه اینکه اونم عوض کنی. متنی که قبلاً مستقیم روی یه اسلاید عوض کردی همون می‌مونه (با «پیش‌فرض» اون اسلاید از اینجا می‌خونه).</p>
-      ${[['', defs.filter(m => m.ok && !m.extra && !m.formula)], ['ستون‌های دیگه‌ی شیت', defs.filter(m => m.ok && m.extra)]].filter(([, list]) => list.length).map(([title, list]) => `
+    <section class="card" id="reportMetrics"><h3>اسم متریک‌ها</h3><p class="hint">تیک هر متریک آن را به فهرست انتخاب در تنظیمات اسلایدها اضافه می‌کند. نام خالی یعنی همان اسم پیش‌فرض.</p>
+      <div class="row"><button type="button" class="btn sm" id="enableAllMetrics">همه</button><button type="button" class="btn sm" id="disableAllMetrics">هیچ‌کدام</button></div>
+      ${[['', available.filter(m => !m.extra && !m.formula)], ['ستون‌های دیگه‌ی شیت', available.filter(m => m.extra)], ['شاخص‌های سفارشی', available.filter(m => m.formula)]].filter(([, list]) => list.length).map(([title, list]) => `
         ${title ? `<div class="field" style="margin:6px 0 8px"><span>${esc(title)}</span></div>` : ''}
-        <div class="ml-grid">${list.map(m => `<label class="field"><span>${esc(m.dflt)}</span>
-          <input class="inp" data-mlabel="${esc(m.id)}" value="${esc(((cfg.metricLabels || {})[m.id]) || (m.id === 'actions' ? cfg.actionLabel || '' : ''))}" placeholder="${esc(m.dflt)}"></label>`).join('')}</div>`).join('')}
+        <div class="ml-grid">${list.map(m => `<div class="field"><label class="check"><input type="checkbox" data-report-metric="${esc(m.id)}" ${selectedMetrics.has(m.id) ? 'checked' : ''}>${esc(m.dflt)}</label>
+          ${m.formula ? '' : `<input class="inp" data-mlabel="${esc(m.id)}" aria-label="${esc('نام متریک ' + m.dflt)}" value="${esc(cfg.metricLabels?.[m.id] || (m.id === 'actions' ? cfg.actionLabel || '' : ''))}" placeholder="${esc(m.dflt)}">`}</div>`).join('')}</div>`).join('')}
     </section>
 
     <section class="card"><h3>شاخص‌های سفارشی</h3>
@@ -3494,12 +3508,15 @@ function wireSettings(R){
     saveCfg(); rerender();
     const picker = $('#formulaForm').elements.existing;
     picker.value = id; picker.onchange();
-    toast('شاخص ذخیره شد و در انتخاب متریک‌های اسلاید در دسترس است.');
+    toast(Array.isArray(cfg.enabledMetrics) && !cfg.enabledMetrics.includes(id)
+      ? 'شاخص ذخیره شد. برای نمایش در تنظیمات اسلاید، در «اسم متریک‌ها» تیکش را بزن.'
+      : 'شاخص ذخیره شد و در انتخاب متریک‌های اسلاید در دسترس است.');
   };
   removeFormula.onclick = () => {
     const id = fields.existing.value;
     if(!id || !confirm('این شاخص از قالب و اسلایدهای آن حذف شود؟')) return;
     cfg.formulas = cfg.formulas.filter(m => m.id !== id);
+    if(Array.isArray(cfg.enabledMetrics)) cfg.enabledMetrics = cfg.enabledMetrics.filter(key => key !== id);
     cfg.slides.forEach(s => { if(s.metrics) s.metrics = s.metrics.filter(k => k !== id); });
     saveCfg(); rerender();
   };
@@ -3565,6 +3582,21 @@ function wireSettings(R){
   $('#cmpToggle').addEventListener('change', e => { cfg.compare = e.target.checked; saveCfg(); });
   $$('[data-cfg]').forEach(inp => inp.addEventListener('change', () => { cfg[inp.dataset.cfg] = inp.value.trim(); saveCfg(); }));
   $('#logoPick').addEventListener('click', () => $('#logoFile').click());
+  const metricToggles = () => $$('[data-report-metric]');
+  const saveMetricList = (metrics, focus) => {
+    cfg.enabledMetrics = metrics;
+    saveCfg(); rerender();
+    focus()?.focus({preventScroll:true});
+  };
+  metricToggles().forEach(inp => inp.addEventListener('change', () => {
+    const id = inp.dataset.reportMetric;
+    const toggles = metricToggles();
+    const selected = new Set(Array.isArray(cfg.enabledMetrics) ? cfg.enabledMetrics : toggles.map(box => box.dataset.reportMetric));
+    if(inp.checked) selected.add(id); else selected.delete(id);
+    saveMetricList([...selected], () => metricToggles().find(box => box.dataset.reportMetric === id));
+  }));
+  $('#enableAllMetrics').onclick = () => saveMetricList(null, () => $('#enableAllMetrics'));
+  $('#disableAllMetrics').onclick = () => saveMetricList([], () => $('#disableAllMetrics'));
   $$('[data-mlabel]').forEach(inp => inp.addEventListener('change', () => {
     const id = inp.dataset.mlabel, v = inp.value.trim();
     cfg.metricLabels = cfg.metricLabels || {};
