@@ -346,6 +346,7 @@ Appliance City slides read `Publishers - Total` and `Items - Total`. Count uniqu
   native, cafe/cb…) → else «سایر». Only Firouzeh/Tara/Technopay/Agah sheets have `Campaign Type`.
 
 ### 6.3 Slides
+- The campaign-list subtitle shows the date range. The business name in each footer follows the slide group's name or the editable client name on the cover. The same footer appears in presentation and exports.
 - The compact brief header has a yellow kicker above a white report title and an enlarged client logo with display-only trimming.
 - The brief overview pairs the editable client logo with the fixed Yektanet artwork. Its two campaign panels default to visible. Optional per-slide `scopeVisible` flags control the panels, and inline edits use the existing template and period keys.
 - The Shahrfarsh skin (`brief`) uses four editable slides and a scrolling HTML export. Each template keeps its ordinary and brief slide lists separately. Both use the same report preferences. A slide or group campaign selection overrides automatic message/display segmentation.

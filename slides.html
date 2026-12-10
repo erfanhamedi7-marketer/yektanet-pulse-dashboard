@@ -556,7 +556,7 @@
   .tara .sec-logo{padding:7px;background:white;border-radius:12px}
   .tara .sec-logo .s-logo,.tara .sec-logo .s-initial{height:100%;max-width:180px}
   .tara .s-titles h2{color:#faf7ff;font-size:46px}
-  .tara .s-head [data-k=kicker],.tara .s-head .s-titles,.tara .s-foot{color:#c7bdd9}
+  .tara .s-head [data-k=kicker],.tara .s-head .s-kicker,.tara .s-head .s-titles,.tara .s-foot{color:#c7bdd9}
   .tara .s-foot{background:var(--base);border-color:var(--line)}
   .tara .s-num{color:var(--bright)}
   .tara .ct-grid,.tara .kpi-grid{gap:12px}
@@ -1722,18 +1722,34 @@ const GRIP = '<button type="button" class="card-grip" data-grip title="بکش ت
 
 // ---------- Slides ----------
 function slideHead(R, s, kicker){
-  const pl = partsLabel(R, s);
+  const dateOnly = s.type === 'campaigns';
+  const pl = dateOnly ? '' : partsLabel(R, s);
   if(pl) kicker += ' — ' + pl;
   return `<header class="s-head">
     <div class="s-titles"><span class="s-bar"></span><div>
       ${E('title', esc(s.title), 'عنوان اسلاید', 'h2')}
-      ${E('kicker', esc(kicker), 'زیرعنوان')}
+      ${dateOnly ? `<div class="s-kicker">${esc(kicker)}</div>` : E('kicker', esc(kicker), 'زیرعنوان')}
     </div></div>
     <div class="s-logo-btn" data-logo title="برای عوض کردن لوگو کلیک کن">${logoHtml(R)}</div>
   </header>`;
 }
-function slideFoot(R, num){
-  return `<footer class="s-foot">${E('foot', esc(R.title + ' · ' + S.cfg.title))}<span class="s-num">${fa(num).padStart(2, '۰')}</span></footer>`;
+function slideFoot(R, s, num){
+  const groupName = slideGroupOf(s)?.name?.trim();
+  return `<footer class="s-foot"><div><span${groupName ? '' : ' data-cover-name'}>${esc(groupName || R.title)}</span> · ${esc(S.cfg.title)}</div><span class="s-num">${fa(num).padStart(2, '۰')}</span></footer>`;
+}
+function syncFooterNames(R, deck){
+  const cover = $('.slide-cover [data-k="client"]', deck) || $('.brief-overview [data-k="client"]', deck);
+  let name = cover?.textContent.trim();
+  if(!cover){
+    const coverSlide = S.cfg.slides.find(s => s.type === 'cover' || s.type === 'briefOverview');
+    const saved = S.edits[coverSlide?.id]?.client ?? S.cfg.tpl?.[coverSlide?.id]?.client;
+    if(saved){
+      const text = document.createElement('template');
+      text.innerHTML = saved;
+      name = text.content.textContent.trim();
+    }
+  }
+  $$('[data-cover-name]', deck).forEach(label => { label.textContent = name || R.title; });
 }
 const periodOf = d => !d.win ? '' : periodLabel(d.win.from, d.win.to)
   + (d.excluded && d.excluded.length ? ` (به‌جز ${d.excluded.map(jDay).join('، ')})` : '');
@@ -1787,11 +1803,10 @@ function renderTypesSlide(R, s, num){
       ${E('cd:' + key, '', 'توضیح (اختیاری)', 'div', 'ct-d')}</div>
       <button type="button" class="row-x" data-hide="${esc(key)}" title="حذف از اسلاید">×</button></div>`;
   }).join('');
-  const unit = level === 'campaign' ? 'کمپین' : 'نوع کمپین';
-  return `<section class="slide">${slideHead(R, s, `${fa(n)} ${unit} — ${periodOf(d)}`)}
+  return `<section class="slide">${slideHead(R, s, periodOf(d))}
     <div class="s-body">${n ? `<div class="ct-grid ${many ? 'many' : ''}" style="--cols:${cols}">${tiles}</div>`
                            : '<div class="s-empty">توی این بازه کمپینی اجرا نشده</div>'}</div>
-    ${slideFoot(R, num)}</section>`;
+    ${slideFoot(R, s, num)}</section>`;
 }
 function kpiGrid(n,tiles){
   // Up to three rows; past eight cards the tiles get smaller rather than
@@ -1820,7 +1835,7 @@ function renderKpis(R, s, num){
   return `<section class="slide">${slideHead(R, s, file ? fileSourceLabel(s) : periodOf(d))}
     <div class="s-body">${ms.length ? kpiGrid(ms.length,tiles) : file ? fileEmpty(s)
                            : '<div class="s-empty">متریکی برای این اسلاید انتخاب نشده</div>'}</div>
-    ${slideFoot(R, num)}</section>`;
+    ${slideFoot(R, s, num)}</section>`;
 }
 function tableHtml(R, s, d, groups, metricIds, dim){
   const defs = defsById(R), all = d.t;
@@ -1863,7 +1878,7 @@ function slideTableHtml(R, s){
 }
 function renderTableSlide(R, s, num){
   const kicker = s.source === 'file' ? fileSourceLabel(s) : periodOf(dataFor(s));
-  return `<section class="slide">${slideHead(R, s, kicker)}<div class="s-body">${slideTableHtml(R, s)}</div>${slideFoot(R, num)}</section>`;
+  return `<section class="slide">${slideHead(R, s, kicker)}<div class="s-body">${slideTableHtml(R, s)}</div>${slideFoot(R, s, num)}</section>`;
 }
 // ---------- Slides from an uploaded Excel / CSV file ----------
 // Keep parsed workbooks and column selections with the slide's template.
@@ -1987,13 +2002,13 @@ function renderChartSlide(R, s, num){
       <div class="s-body">${ok ? `<div class="s-chart"><canvas data-chart="${esc(s.id)}"></canvas></div>
         ${E('note', '', 'توضیح نمودار (اختیاری)', 'div', 's-note')}`
         : fileEmpty(s)}</div>
-      ${slideFoot(R, num)}</section>`;
+      ${slideFoot(R, s, num)}</section>`;
   }
   const d = dataFor(s);
   return `<section class="slide">${slideHead(R, s, periodOf(d))}
     <div class="s-body">${d.rows.length ? `<div class="s-chart"><canvas data-chart="${esc(s.id)}"></canvas></div>
       ${E('note', '', 'توضیح نمودار (اختیاری)', 'div', 's-note')}` : '<div class="s-empty">توی این بازه دیتایی نیست</div>'}</div>
-    ${slideFoot(R, num)}</section>`;
+    ${slideFoot(R, s, num)}</section>`;
 }
 
 // The default analysis: what changed against the same length of time just
@@ -2084,7 +2099,7 @@ function renderTextSlide(R, s, num){
       ${E('b' + i, c.auto === 'analysis' ? analysisDraft(R, d) : c.auto === 'next' ? nextDraft() : '', 'متن رو اینجا بنویس…', 'div', 'an-body')}
     </div>`).join('');
   return `<section class="slide">${slideHead(R, s, periodOf(d))}
-    <div class="s-body"><div class="an-grid" style="--cols:${cols.length}">${body}</div></div>${slideFoot(R, num)}</section>`;
+    <div class="s-body"><div class="an-grid" style="--cols:${cols.length}">${body}</div></div>${slideFoot(R, s, num)}</section>`;
 }
 // A separator between parts of the deck: a title and nothing else.
 function renderSectionSlide(R, s, num){
@@ -2092,7 +2107,7 @@ function renderSectionSlide(R, s, num){
     <span class="sec-ring r1"></span><span class="sec-ring r2"></span>
     <div class="s-logo-btn sec-logo" data-logo title="برای عوض کردن لوگو کلیک کن">${logoHtml(R)}</div>
     <div class="sec-wrap"><span class="sec-bar"></span>${E('title', esc(s.title), 'عنوان بخش', 'h2', 'sec-title')}</div>
-    ${slideFoot(R, num)}</section>`;
+    ${slideFoot(R, s, num)}</section>`;
 }
 function renderTaraInsights(R, s, num){
   const d = dataFor(s), groups = groupRows(R, d.rows, 'medium').groups;
@@ -2125,7 +2140,7 @@ function renderTaraInsights(R, s, num){
     });
     body = '<div class="tara-findings">' + cards.join('') + '</div>';
   }
-  return `<section class="slide">${slideHead(R,s,periodOf(d))}<div class="s-body">${body}</div>${slideFoot(R,num)}</section>`;
+  return `<section class="slide">${slideHead(R,s,periodOf(d))}<div class="s-body">${body}</div>${slideFoot(R, s, num)}</section>`;
 }
 function briefShareChart(groups, id, def){
   const grouped = groups.map(g => ({name:g.name,value:metricValue(id,g.t,g.t)}))
@@ -2183,7 +2198,7 @@ function renderBrief(R,s,num){
   const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span','brief-kicker')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${esc(kicker)}</div>
     <div class="brief-logos"><div class="brief-logo-box brief-client-logo s-logo-btn" data-logo title="تغییر لوگوی مشتری">${logoHtml(R)}</div>
     <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,kicker);
-  return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? '' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R,num)}</section>`;
+  return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? '' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R, s, num)}</section>`;
 }
 function deliveryTable(headers, rows){
   return '<table class="s-table dense"><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') +
@@ -2195,7 +2210,7 @@ function deliveryPages(R,s,first){
   const pages = [];
   function page(label,body){
     pages.push(`<section class="slide">${slideHead(R,s,[label,periodOf(data)].filter(Boolean).join(' · '))}
-      <div class="s-body">${body}</div>${slideFoot(R,first + pages.length)}</section>`);
+      <div class="s-body">${body}</div>${slideFoot(R, s, first + pages.length)}</section>`);
   }
   if(!source || source.error){
     page(spec.summary,'<div class="s-empty">خواندن تب ' + esc(spec.tab) + ' ناموفق بود. ' + esc(source?.error || '') + '</div>');
@@ -2263,7 +2278,7 @@ function renderSlide(R, s, num){
           return `<figure class="mock-item"><div class="mock-platform"><div class="mock-device mock-${deviceForSlot(s, slot)}"><div class="mock-screen">
             ${shot.src ? `<img src="${esc(shot.src)}" style="${cropStyle(shot)}" alt="تصویر تبلیغ ${fa(slot)}">` : ''}
             </div></div></div><figcaption class="mock-caption">${esc(shot.caption)}</figcaption></figure>`;
-        }).join('')}</div></div>${slideFoot(R, num)}</section>`;
+        }).join('')}</div></div>${slideFoot(R, s, num)}</section>`;
     }
     case 'cover': return renderCover(R, s);
     case 'campaigns': return renderTypesSlide(R, s, num);
@@ -2801,6 +2816,7 @@ function renderDeck(R){
     const cv = $('canvas[data-chart]', slideEl);
     if(cv){ const c = drawChart(R, s, cv); if(c) S.charts.push(c); }
   });
+  syncFooterNames(R, $('#deck'));
   fitFrames();
   $$('#deck .slide').forEach(fitSlideText);
   $$('#deck .brief-client-logo img').forEach(img => { img.briefReady = fitBriefLogo(img); });
@@ -2851,6 +2867,7 @@ function wireDeck(R){
     if(!n || !slide) return;
     const sid = slide.dataset.sid;
     (S.edits[sid] = S.edits[sid] || {})[n.dataset.k] = n.innerHTML;
+    if(n.dataset.k === 'client') syncFooterNames(R, deck);
     saveEdits();
     fitSlideText(slide);
   });
@@ -2861,6 +2878,7 @@ function wireDeck(R){
     formatEditedText(n);
     if(edit[n.dataset.k] === n.innerHTML) return;
     edit[n.dataset.k] = n.innerHTML;
+    if(n.dataset.k === 'client') syncFooterNames(R, deck);
     saveEdits();
     fitSlideText(n.closest('.slide'));
   });
