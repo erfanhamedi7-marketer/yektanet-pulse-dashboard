@@ -895,6 +895,28 @@ function fa(n, d){
   const f = NF[d] || (NF[d] = new Intl.NumberFormat('fa-IR', {maximumFractionDigits:d, minimumFractionDigits:0}));
   return f.format(d ? n : Math.round(n));
 }
+function formatManualNumbers(text){
+  return text.replace(/[+−-]?[0-9۰-۹٠-٩]+(?:[,٬][0-9۰-۹٠-٩]{3}(?![0-9۰-۹٠-٩]))*(?:[.٫][0-9۰-۹٠-٩]+)?[%٪]?/g, (value, start) => {
+    const before = text.slice(Math.max(0, start - 2), start);
+    const end = start + value.length;
+    const after = text.slice(end, end + 2);
+    // Keep dates, time stamps and campaign identifiers intact.
+    if(/[a-z_/-]$|[0-9۰-۹٠-٩][:−]$/i.test(before) || /^[a-z_/-]|^[:−][0-9۰-۹٠-٩]/i.test(after) ||
+       (/^[−-]/.test(value) && /[0-9۰-۹٠-٩]$/.test(before))) return value;
+    const [whole, fraction] = value.replace(/[٪%]$/, '').split(/[.٫]/);
+    const grouped = whole.replace(/[,٬]/g, '').replace(/(?<=[0-9۰-۹٠-٩])(?=(?:[0-9۰-۹٠-٩]{3})+$)/g, '٬');
+    return (grouped + (fraction ? '٫' + fraction : '') + (/[٪%]$/.test(value) ? '٪' : ''))
+      .replace(/[0-9٠-٩]/g, digit => '۰۱۲۳۴۵۶۷۸۹'[FA_DIG[digit] ?? digit]);
+  });
+}
+function formatEditedText(element){
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+    const node = walker.currentNode;
+    const formatted = formatManualNumbers(node.data);
+    if(formatted !== node.data) node.data = formatted;
+  }
+}
 const faPct = n => (n === null || n === undefined || !isFinite(n)) ? '—' : fa(n, Math.abs(n) < 1 ? 2 : 1) + '٪';
 function faCompact(n){
   if(n === null || n === undefined || !isFinite(n)) return '';
@@ -1682,7 +1704,11 @@ function applyEdits(el, sid){
   const s = S.cfg.slides.find(x => x.id === sid);
   const tpl = Object.fromEntries(Object.entries((S.cfg.tpl || {})[sid] || {}).filter(([k]) => !isDateKey(s, k)));
   const ed = Object.assign({}, tpl, S.edits[sid]);
-  $$('[data-k]', el).forEach(n => { if(ed[n.dataset.k] !== undefined) n.innerHTML = ed[n.dataset.k]; });
+  $$('[data-k]', el).forEach(n => {
+    if(ed[n.dataset.k] === undefined) return;
+    n.innerHTML = ed[n.dataset.k];
+    formatEditedText(n);
+  });
   $$('[data-row]', el).forEach(r => { if(ed['hide:' + r.dataset.row]) r.remove(); });
   if(document.body.classList.contains('editing')) $$('[data-k]', el).forEach(n => n.setAttribute('contenteditable', 'true'));
 }
@@ -2459,7 +2485,7 @@ function savedLabel(){
 }
 
 function annotationText(sid){
-  return S.edits[sid]?.annotation ?? S.cfg.tpl?.[sid]?.annotation ?? '';
+  return formatManualNumbers(S.edits[sid]?.annotation ?? S.cfg.tpl?.[sid]?.annotation ?? '');
 }
 function annotationFontSize(sid){
   return S.edits[sid]?.annotationSize ?? S.cfg.tpl?.[sid]?.annotationSize ?? 0;
@@ -2489,7 +2515,7 @@ function editAnnotation(R, sid){
     if(e.submitter?.value !== 'save' || !input.value.trim()) return;
     const slide = $$('.slide-item').find(item => item.dataset.sid === sid)?.querySelector('.slide');
     if(!slide) return;
-    const preview = drawAnnotation(slide, input.value.trim(), Number(sizeInput.value));
+    const preview = drawAnnotation(slide, formatManualNumbers(input.value.trim()), Number(sizeInput.value));
     const fits = preview.firstChild.offsetHeight <= preview.clientHeight - 16;
     preview.remove();
     if(!fits){
@@ -2502,7 +2528,7 @@ function editAnnotation(R, sid){
   dialog.returnValue = '';
   dialog.onclose = () => {
     if(!['save', 'remove'].includes(dialog.returnValue) || S.report !== R) return;
-    const text = dialog.returnValue === 'remove' ? '' : input.value.trim();
+    const text = dialog.returnValue === 'remove' ? '' : formatManualNumbers(input.value.trim());
     const size = text ? Number(sizeInput.value) : 0;
     if(text === annotationText(sid) && size === annotationFontSize(sid)) return;
     Object.assign(S.edits[sid] ||= {}, {annotation:text, annotationSize:size});
@@ -2518,7 +2544,8 @@ function deviceForSlot(slide, slot){
 }
 function readShot(sid, slot){
   const ed = S.edits[sid] || {};
-  return {x:50, y:50, zoom:1, caption:'', ...ed['mock' + slot], src:ed[shotKey(slot)] || ''};
+  const shot = ed['mock' + slot];
+  return {x:50, y:50, zoom:1, ...shot, caption:formatManualNumbers(shot?.caption ?? ''), src:ed[shotKey(slot)] || ''};
 }
 function cropStyle({x,y,zoom}){
   return `object-position:${+x}% ${+y}%;transform-origin:${+x}% ${+y}%;transform:scale(${+zoom})`;
@@ -2617,7 +2644,7 @@ function editShot(sid, slot){
     e.preventDefault();
     if(save.disabled) return;
     if(S.editKey !== editKey || !S.cfg.slides.includes(slide)){ dialog.close(); return; }
-    const caption = fields.caption.value.trim();
+    const caption = formatManualNumbers(fields.caption.value.trim());
     const probe = document.createElement('div');
     probe.className = 'mock-caption';
     probe.style.cssText = 'position:fixed;visibility:hidden;width:562px;height:84px;box-sizing:border-box;font-family:Vazirmatn,system-ui,sans-serif';
@@ -2767,6 +2794,16 @@ function wireDeck(R){
     (S.edits[sid] = S.edits[sid] || {})[n.dataset.k] = n.innerHTML;
     saveEdits();
     fitSlideText(slide);
+  });
+  deck.addEventListener('focusout', e => {
+    const n = e.target.closest('[data-k]');
+    const edit = S.edits[n?.closest('.slide')?.dataset.sid];
+    if(!n || edit?.[n.dataset.k] === undefined) return;
+    formatEditedText(n);
+    if(edit[n.dataset.k] === n.innerHTML) return;
+    edit[n.dataset.k] = n.innerHTML;
+    saveEdits();
+    fitSlideText(n.closest('.slide'));
   });
   // Pasting keeps the words, not the formatting of wherever they came from.
   // Dragging a whole slide by the handle in its toolbar. While it is held the

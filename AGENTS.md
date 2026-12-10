@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 1 Dec 2026.
+Last updated: 10 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -293,6 +293,8 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
 ---
 
 ## 6. `slides.html` (weekly slide deck)
+
+Numbers typed or pasted into slide content are formatted with Persian digits and thousands separators when the editor loses focus. Annotations and screenshot captions are formatted on save. Saved manual edits are formatted on display, including exports. Dates, times and Latin campaign identifiers keep their original spelling.
 
 Delivery summaries use the campaign KPI grid. Each delivery slide stores its own detail columns. Exclude domain names containing a .com suffix and com-prefixed package names from publisher details after counting unique IDs. The publisher list scrolls in the deck and standalone HTML, including script-free previews. PDF export paginates it.
 
