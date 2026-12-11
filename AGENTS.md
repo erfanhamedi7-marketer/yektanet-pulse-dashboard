@@ -298,6 +298,8 @@ Numbers typed or pasted into slide content are formatted with Persian digits and
 
 Publisher and creative reports have separate editable summary and table slides. Each template controls whether each report is enabled and filters by dedicated status. Campaign type follows the report's campaign mapping. Table rows can be hidden and the tables scroll in the deck and HTML. PDF paginates the tables.
 
+Each delivery table has a campaign-type filter, and publisher tables can include non-dedicated rows. These slide-level filters are saved and applied to exports. They do not change the summary slide.
+
 Appliance City starts with `Publishers - Total` and `Items - Total`. The owner can replace either source per report with a Google Sheets workbook and tab or an uploaded Excel/CSV tab. Custom Google Sheets tabs must match an owner-saved source record and be shared with the service account. Required headers are `date`, `campaign`, `impressions`, `clicks` and `publisher` or `ad_text`. Use IDs for unique counts and a dedicated flag for status filtering. Publisher counts require positive impressions. Flagged publisher detail retains clicks on zero-impression rows and excludes `.com` domain/package names.
 
 ### 6.1 Engine and data

@@ -224,6 +224,8 @@
   .check{display:inline-flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;user-select:none;}
   .check input{width:16px;height:16px;accent-color:var(--text);margin:0;}
   .metric-checks{display:flex;flex-wrap:wrap;gap:8px 16px;}
+  .delivery-table-filters{align-items:center;margin-block:6px;max-width:100%}
+  .delivery-table-filters select{max-width:210px}
   .camp-list{max-height:420px;overflow:auto;border:1px solid var(--border);border-radius:16px;}
   .camp-row{display:grid;grid-template-columns:auto minmax(0,1fr) 120px 200px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--surface-3);font-size:13px;}
   .camp-row:last-child{border-bottom:none;}
@@ -2309,6 +2311,51 @@ async function loadDeliverySources(R){
   await Promise.all(Object.keys(deliveryReports).filter(kind => deliverySource(R,kind).source)
     .map(kind => refreshDelivery(R,kind)));
 }
+function deliveryMedium(R,kind,row){
+  const mapped = mediumOf(R,row.campaign);
+  return mapped !== 'سایر' || S.cfg.mediums?.[row.campaign] ? mapped :
+    S.cfg.deliveryNames?.[kind + ':' + row.medium] || core.campaignTypeGroup(row.medium) || row.medium || mapped;
+}
+function scopedDeliveryRows(R,s){
+  const kind = s.type, data = baseSlideData(s);
+  const eff = effectiveOf(s), selection = slideSelection(R,eff), parts = slideParts(R,s);
+  const today = core.todayStr();
+  const defaultPart = R.parts.find(part => part.spreadsheetId === deliverySource(R,kind).workbook) || deliveryPart(R) || R.parts[0];
+  const campaignParts = new Map();
+  if(R.merged) allRows(R).forEach(row => {
+    const {part,raw} = splitKey(R,row.campaign);
+    if(!campaignParts.has(raw) || part === defaultPart) campaignParts.set(raw,part);
+  });
+  return (R.delivery?.[kind]?.rows || []).flatMap(row => {
+    const part = campaignParts.get(row.campaign) || defaultPart;
+    const campaign = pkey(R,part,row.campaign);
+    if(!/^\d{8}$/.test(row.date) || !/^\d{8}$/.test(row.end) || row.end >= today || row.end < row.date ||
+       (parts && !parts.includes(part.id)) || (selection !== 'ALL' && !selection.has(campaign))) return [];
+    const scoped = {...row,campaign};
+    return data.win && data.includesCurrent(scoped) ? [scoped] : [];
+  });
+}
+function deliveryTableFilters(R,s){
+  if(s.deliveryView !== 'table' || s.source === 'file') return '';
+  const current = s.deliveryMedium || '';
+  const types = [...new Set(scopedDeliveryRows(R,s).map(row => deliveryMedium(R,s.type,row)))];
+  if(current && !types.includes(current)) types.push(current);
+  types.sort((a,b) => a.localeCompare(b,'fa'));
+  const inherited = S.cfg.deliveryOptions?.publishers?.dedicated;
+  const include = s.includeNonDedicated ?? ['all','nonDedicated'].includes(inherited);
+  return `<span class="row delivery-table-filters">
+    ${s.type === 'publishers' ? `<label class="check"><input type="checkbox" data-include-non-dedicated ${include ? 'checked' : ''}>نمایش پابلیشرهای غیراختصاصی</label>` : ''}
+    <label class="check"><span>نوع کمپین</span><select class="inp" data-delivery-medium>
+      <option value="">همهٔ نوع‌ها</option>
+      ${types.map(type => `<option value="${esc(type)}" ${type === current ? 'selected' : ''}>${esc(type)}</option>`).join('')}
+    </select></label></span>`;
+}
+function changeDeliveryTableFilter(s,input){
+  if(input.hasAttribute('data-include-non-dedicated')) s.includeNonDedicated = input.checked;
+  else if(input.value) s.deliveryMedium = input.value;
+  else delete s.deliveryMedium;
+  saveCfg();
+}
 function deliveryPages(R,s,first){
   const kind = s.type, spec = deliveryReports[kind], source = R.delivery?.[kind];
   const publisher = kind === 'publishers', table = s.deliveryView === 'table';
@@ -2322,29 +2369,14 @@ function deliveryPages(R,s,first){
     page('<div class="s-empty">' + esc(source?.error || 'منبع را در تنظیمات گزارش انتخاب کن.') + '</div>');
     return pages;
   }
-  const eff = effectiveOf(s), selection = slideSelection(R,eff), parts = slideParts(R,s);
-  const today = core.todayStr();
-  const defaultPart = R.parts.find(part => part.spreadsheetId === deliverySource(R,kind).workbook) || deliveryPart(R) || R.parts[0];
-  const campaignParts = new Map();
-  if(R.merged) allRows(R).forEach(row => {
-    const {part,raw} = splitKey(R,row.campaign);
-    if(!campaignParts.has(raw) || part === defaultPart) campaignParts.set(raw,part);
-  });
-  const filter = options?.dedicated || 'all';
-  const rows = source.rows.flatMap(row => {
-    const part = campaignParts.get(row.campaign) || defaultPart;
-    const campaign = pkey(R,part,row.campaign);
-    if(!/^\d{8}$/.test(row.date) || !/^\d{8}$/.test(row.end) || row.end >= today || row.end < row.date || (parts && !parts.includes(part.id)) ||
-       (selection !== 'ALL' && !selection.has(campaign)) ||
-       (filter !== 'all' && row.dedicated !== (filter === 'dedicated'))) return [];
-    const scoped = {...row,campaign};
-    return data.win && data.includesCurrent(scoped) ? [scoped] : [];
-  });
-  const result = summarizeDelivery(rows,publisher,row => {
-    const mapped = mediumOf(R,row.campaign);
-    return mapped !== 'سایر' || S.cfg.mediums?.[row.campaign] ? mapped :
-      S.cfg.deliveryNames?.[kind + ':' + row.medium] || core.campaignTypeGroup(row.medium) || row.medium || mapped;
-  },publisher && options?.dedicated === undefined);
+  let filter = options?.dedicated || 'all';
+  if(table && publisher && s.includeNonDedicated !== undefined) filter = s.includeNonDedicated ? 'all' : 'dedicated';
+  const mediumFor = row => deliveryMedium(R,kind,row);
+  const rows = scopedDeliveryRows(R,s).filter(row =>
+    (filter === 'all' || row.dedicated === (filter === 'dedicated')) &&
+    (!table || !s.deliveryMedium || mediumFor(row) === s.deliveryMedium));
+  const result = summarizeDelivery(rows,publisher,mediumFor,
+    publisher && s.includeNonDedicated === undefined && options?.dedicated === undefined);
   const empty = '<div class="s-empty">برای این انتخاب داده‌ای ثبت نشده است.</div>';
   if(!rows.length){ page(empty); return pages; }
   if(!table){
@@ -2876,6 +2908,7 @@ function renderDeck(R){
         <span class="lbl"><button type="button" class="slide-grip" data-sgrip title="بکش تا ترتیب اسلاید عوض بشه" aria-label="جابه‌جا کردن اسلاید">⠿</button><b>${fa(i + 1)}</b>${esc(SLIDE_TYPES[s.deliveryView === 'table' ? s.type+'-table' : s.type] || s.type)}${isEdited(s.id) ? ' <span class="badge">ویرایش‌شده</span>' : ''}${Array.isArray(s.campaigns) ? ` — <span title="این اسلاید فقط کمپین‌های انتخابی خودش رو می‌شمره">${fa(s.campaigns.length)} کمپین انتخابی</span>` : ''}${partsLabel(R, s) ? ` — فقط ${esc(partsLabel(R, s))}` : ''}${s.period && s.period.preset ? ' — بازه‌ی جدا' : ''}${slideGroupOf(s) ? ` <span class="badge" title="گروه اسلاید">${esc(slideGroupOf(s).name || 'گروه')}</span>` : ''}</span>
         <span class="grp">
           ${isMockup(s) ? mockUpload(s) : ''}
+          ${editing ? deliveryTableFilters(R,s) : ''}
           <button type="button" class="btn sm" data-act="annotation">${annotationText(s.id) ? 'ویرایش توضیحات' : 'افزودن توضیحات'}</button>
           <button type="button" class="btn sm icon" data-act="up" title="جابه‌جایی به بالا" aria-label="بالا" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
           <button type="button" class="btn sm icon" data-act="down" title="جابه‌جایی به پایین" aria-label="پایین" ${i === slides.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
@@ -2967,6 +3000,16 @@ const ro = window.ResizeObserver ? new ResizeObserver(() => fitFrames()) : null;
 function wireDeck(R){
   const deck = $('#deck');
   if(ro){ ro.disconnect(); ro.observe(deck); }
+  deck.addEventListener('change', e => {
+    const input = e.target;
+    if(!input.matches('[data-include-non-dedicated],[data-delivery-medium]')) return;
+    const sid = input.closest('.slide-item').dataset.sid;
+    const slide = S.cfg.slides.find(s => s.id === sid);
+    changeDeliveryTableFilter(slide,input);
+    renderDeck(R);
+    const item = $$('.slide-item').find(el => el.dataset.sid === sid);
+    $(input.hasAttribute('data-delivery-medium') ? '[data-delivery-medium]' : '[data-include-non-dedicated]', item)?.focus({preventScroll:true});
+  });
   deck.addEventListener('input', e => {
     const n = e.target.closest('[data-k]');
     const slide = e.target.closest('.slide');
@@ -3382,7 +3425,7 @@ function renderSettings(R){
         ${!fileSrc && s.type === 'briefOverview' ? `<div class="field"><span>بخش‌های قابل نمایش در نمای کلی</span><div class="metric-checks">${briefScopes.map(({id,title}) => `<label class="check"><input type="checkbox" data-s="${i}" data-brief-scope="${id}" ${s.scopeVisible?.[id] !== false ? 'checked' : ''}>${esc(title)}</label>`).join('')}</div><p class="hint">برای تغییر عنوان، نام مدیوم یا تعداد کمپین، در حالت ویرایش روی متن آن کلیک کن.</p></div>` : ''}
         ${!fileSrc && s.segment ? '<p class="hint">تفکیک ارسالی و غیرارسالی از نام و نوع کمپین انجام می‌شود. برای تعیین کمپین‌های این بخش، انتخاب دستی را فعال کن.</p>' : ''}
         ${s.type === 'gallery' ? `<label class="field"><span>تعداد نمونه‌های تبلیغ</span><input class="inp" type="number" min="1" max="${MAX_SAMPLE_COUNT}" data-s="${i}" data-prop="sampleCount" value="${sampleCount(s.sampleCount)}"></label>` : ''}
-        ${isMockup(s) ? mockUpload(s) : ''}${srcBlock}${mets}${camps}
+        ${deliveryTableFilters(R,s)}${isMockup(s) ? mockUpload(s) : ''}${srcBlock}${mets}${camps}
         ${slideGroupsOf().length ? `<div class="field"><span>گروه اسلاید${slideGroupOf(s) ? ' — فیلترهای گروه برای این اسلاید اعمال می‌شن مگه اینکه خود اسلاید تنظیم خودش رو داشته باشه' : ''}</span>
           <select class="inp" data-s="${i}" data-prop="group" style="max-width:340px"><option value="">بدون گروه</option>
           ${slideGroupsOf().map(g => `<option value="${esc(g.id)}" ${s.group === g.id ? 'selected' : ''}>${esc(g.name || 'گروه بی‌نام')}</option>`).join('')}</select></div>` : ''}
@@ -3955,6 +3998,11 @@ function wireSettings(R){
   // Slides
   view.addEventListener('change', e => {
     const el = e.target;
+    if(el.matches('[data-include-non-dedicated],[data-delivery-medium]')){
+      const sid = el.closest('.slide-set').id.slice(4);
+      changeDeliveryTableFilter(cfg.slides.find(s => s.id === sid),el);
+      return;
+    }
     if(el.dataset.s === undefined || el.dataset.camp !== undefined || el.dataset.pscope !== undefined) return;
     const s = cfg.slides[+el.dataset.s];
     if(el.dataset.deliveryColumn){
