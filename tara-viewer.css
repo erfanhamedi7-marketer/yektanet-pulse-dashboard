@@ -36,6 +36,8 @@
   .story-content .kpi-u{font-size:14px;margin-inline-start:5px}
   .story-content .s-body:has(.s-chart,.s-table){overflow:auto;scrollbar-color:var(--line) var(--base)}
   .story-content .s-body:has(.s-table){max-height:clamp(220px,calc(100dvh - 235px),460px);border:1px solid var(--line);border-radius:13px}
+  .story-content .s-body:has(.slide-table-scroll){overflow:visible;max-height:none}
+  .story-content .slide-table-scroll{height:auto;max-height:clamp(220px,calc(100dvh - 235px),460px)}
   .story-content .s-table{min-width:970px;font-size:clamp(12px,.94vw,15px);zoom:1!important}
   .story-content .s-table th{position:sticky;top:0;z-index:1}
   .story-content .s-table td,.story-content .s-table th{padding:8px;font-size:inherit}

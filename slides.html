@@ -304,7 +304,7 @@
     .card{padding:18px 16px;}
     .camp-row{grid-template-columns:auto minmax(0,1fr) 120px;}
     .camp-row .cs{display:none;}
-    .row-x:not(.delivery-list .row-x){display:none !important;}
+    .row-x:not(.delivery-list .row-x,.slide-table-scroll .row-x){display:none !important;}
   }
   @media print{
     @page{size:1280px 720px;margin:0;}
@@ -496,9 +496,14 @@
   .s-table tr.oth td{color:#6B6E7C;}
   .s-table.dense{font-size:15px;}
   .publisher-list{height:100%;overflow:auto;overscroll-behavior:contain}
-  .delivery-list .row-x{top:50%;left:4px;z-index:1}
-  body.editing .delivery-list .row-x{display:block}
-  .delivery-list td:first-child{padding-left:30px}
+  .slide-table-scroll{height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--line) transparent}
+  .slide-table-scroll th{position:sticky;top:0;z-index:2}
+  .brief-content:has(.slide-table-scroll){height:100%;display:flex;flex-direction:column}
+  .brief-table-detail:has(.slide-table-scroll){flex:1;min-height:0}
+  :is(.delivery-list,.slide-table-scroll) .row-x{top:50%;left:4px;z-index:1}
+  body.editing :is(.delivery-list,.slide-table-scroll) .row-x{display:block}
+  :is(.delivery-list,.slide-table-scroll) td:first-child{padding-left:30px}
+  #printDeck .s-table[data-tight-print] :is(th,td){padding:2px 8px;font-size:13px;line-height:1.2}
   .publisher-list th{position:sticky;top:0;z-index:1}
   .s-table.dense td{padding:8px 14px;}
   .s-table.dense th{padding:10px 14px;font-size:14px;}
@@ -1870,13 +1875,12 @@ function renderKpis(R, s, num){
                            : '<div class="s-empty">متریکی برای این اسلاید انتخاب نشده</div>'}</div>
     ${slideFoot(R, s, num)}</section>`;
 }
-function tableHtml(R, s, d, groups, metricIds, dim){
+function tableHtml(R, s, d, groups, metricIds, dim, maxRows){
   const defs = defsById(R), all = d.t;
   // A campaign table may carry each campaign's type beside its name.
   const typeCol = !!s.typeCol && dim.id === 'campaign';
-  const max = Math.max(1, +s.maxRows || 10);
   let shown = groups, rest = [];
-  if(groups.length > max){ shown = groups.slice(0, max - 1); rest = groups.slice(max - 1); }
+  if(groups.length > maxRows){ shown = groups.slice(0, maxRows - 1); rest = groups.slice(maxRows - 1); }
   const head = [
     `<th>${E('h:dim', esc(dim.label), '', 'span')}</th>`,
     typeCol ? `<th>${E('h:type', 'نوع کمپین', '', 'span')}</th>` : '',
@@ -1902,12 +1906,22 @@ function tableHtml(R, s, d, groups, metricIds, dim){
   const dense = shown.length + (rest.length ? 1 : 0) > 8 || metricIds.length > 6;
   return `<table class="s-table ${dense ? 'dense' : ''}"><thead><tr>${head}</tr></thead><tbody>${body}${other}${tot}</tbody></table>`;
 }
-function slideTableHtml(R, s){
+function scrollSlideTable(table){
+  return `<div class="slide-table-scroll" tabindex="0" role="region" aria-label="جدول اسلاید">${table}</div>`;
+}
+function slideTableHtml(R, s, print = false){
   if(s.source === 'file') return fileSlideTable(s);
   const defs = defsById(R), d = dataFor(s);
   const ms = (s.metrics || []).filter(id => defs[id] && defs[id].ok);
   const {dim, groups} = groupRows(R, d.rows, s.dim || 'medium');
-  return !d.rows.length ? '<div class="s-empty">توی این بازه دیتایی نیست</div>' : tableHtml(R, s, d, groups, ms, dim);
+  if(!d.rows.length) return '<div class="s-empty">توی این بازه دیتایی نیست</div>';
+  if(!print) return scrollSlideTable(tableHtml(R,s,d,groups,ms,dim,Infinity));
+  const max = Math.max(2,Math.min(+s.maxRows || 10,s.type === 'briefTable' ? 8 : 20));
+  const visible = groups.filter(g => {
+    const key = 'hide:' + rk(g.key);
+    return !(S.edits[s.id]?.[key] ?? S.cfg.tpl?.[s.id]?.[key]);
+  });
+  return tableHtml(R,s,d,visible,ms,dim,max);
 }
 function renderTableSlide(R, s, num){
   const kicker = s.source === 'file' ? fileSourceLabel(s) : periodOf(dataFor(s));
@@ -2016,7 +2030,7 @@ function fileSlideTable(s){
   const tb = fileTable(s);
   const columns = tb ? selectedFileColumns(s, tb) : [];
   if(!columns.length || !tb.rows.length) return fileEmpty(s);
-  const shown = tb.rows.slice(0, s.maxRows || 10);
+  const shown = tb.rows;
   const heads = columns.map(c => `<th class="${c.numeric ? 'n' : ''}" data-card="${c.id}">${GRIP}${E('h:' + c.id, esc(c.label), '', 'span')}</th>`);
   const rows = shown.map((row, i) => `<tr data-row="file-${i}">${columns.map((c, j) => {
     const raw = String(row[c.index] ?? '');
@@ -2025,7 +2039,7 @@ function fileSlideTable(s){
     const sort = Number.isFinite(number) ? ` data-sort="${number}"` : '';
     return `<td class="${c.numeric ? 'n' : ''}"${sort} data-excel-type="${c.numeric ? 'number' : 'text'}">${E('c:file-' + i + ':' + c.id, esc(value), '', 'span')}${j === 0 ? `<button type="button" class="row-x" data-hide="file-${i}" title="حذف این ردیف از اسلاید">×</button>` : ''}</td>`;
   }).join('')}</tr>`);
-  return `<table class="s-table file-table ${shown.length > 8 || columns.length > 6 ? 'dense' : ''}"><thead><tr>${heads.join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  return scrollSlideTable(`<table class="s-table file-table ${shown.length > 8 || columns.length > 6 ? 'dense' : ''}"><thead><tr>${heads.join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`);
 }
 function renderChartSlide(R, s, num){
   if(s.source === 'file'){
@@ -2244,7 +2258,7 @@ function renderBrief(R,s,num){
   const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span','brief-kicker')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${esc(kicker)}</div>
     <div class="brief-logos"><div class="brief-logo-box brief-client-logo s-logo-btn" data-logo title="تغییر لوگوی مشتری">${logoHtml(R)}</div>
     <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,kicker);
-  return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? '' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R, s, num)}</section>`;
+  return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? 'brief-table-detail' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R, s, num)}</section>`;
 }
 const deliverySourceKey = (R, kind) => 'delivery-source|' + R.id + '|' + kind;
 function deliverySource(R,kind){
@@ -2905,13 +2919,6 @@ function renderDeck(R){
     }
     applyEdits(slideEl, sid);
     const s = S.cfg.slides.find(x => x.id === sid);
-    const table = slideEl.querySelector('.s-table');
-    if(table && (s.source === 'file' || !Object.hasOwn(deliveryReports,s.type))) table.excelTable = () => {
-      const container = document.createElement('div');
-      container.innerHTML = slideTableHtml(R, {...s, maxRows:Infinity});
-      applyEdits(container, sid);
-      return container.querySelector('table');
-    };
     const cv = $('canvas[data-chart]', slideEl);
     if(cv){ const c = drawChart(R, s, cv); if(c) S.charts.push(c); }
   });
@@ -3326,8 +3333,8 @@ function renderSettings(R){
         ${Object.entries(LIST_LEVELS).map(([k, v]) => `<option value="${k}" ${(s.level === 'campaign' ? 'campaign' : 'medium') === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>` : '';
     const ctype = s.type === 'chart' ? `<div class="field"><span>نوع نمودار</span><select class="inp" data-s="${i}" data-prop="chart">
         ${Object.entries(CHART_TYPES).map(([k, v]) => `<option value="${k}" ${s.chart === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>` : '';
-    const rows = ['table','briefTable'].includes(s.type) || (fileSrc && fileLayout === 'table') ? `<div class="field"><span>حداکثر ردیف</span>
-        <input class="inp" type="number" min="2" max="20" data-s="${i}" data-prop="maxRows" value="${esc(s.maxRows || 10)}"></div>` : '';
+    const rows = !fileSrc && ['table','briefTable'].includes(s.type) ? `<div class="field"><span>حداکثر ردیف در PDF</span>
+        <input class="inp" type="number" min="2" max="${s.type === 'briefTable' ? 8 : 20}" data-s="${i}" data-prop="maxRows" value="${Math.min(+s.maxRows || 10,s.type === 'briefTable' ? 8 : 20)}"></div>` : '';
     const tcol = !fileSrc && s.type === 'table' && s.dim === 'campaign' ? `<label class="check" style="flex:0 0 auto;margin-bottom:14px"><input type="checkbox" data-s="${i}" data-prop="typeCol" ${s.typeCol ? 'checked' : ''}>ستون «نوع کمپین»</label>` : '';
     const cols = s.type === 'text' ? `<div class="field"><span>تعداد ستون</span><select class="inp" data-s="${i}" data-prop="ncols">
         ${[1, 2, 3].map(n => `<option value="${n}" ${(s.cols || []).length === n ? 'selected' : ''}>${fa(n)}</option>`).join('')}</select></div>` : '';
@@ -4040,7 +4047,7 @@ function wireSettings(R){
       s.chart = el.value;
       saveCfg(); rerender(['set-' + s.id]); return;
     }else if(el.dataset.prop === 'maxRows'){
-      s.maxRows = Math.max(2, Math.min(20, +el.value || 10));
+      s.maxRows = Math.max(2, Math.min(+el.max, +el.value || 10));
     }else if(el.dataset.prop === 'ncols'){
       const n = +el.value, cur = s.cols || [];
       s.cols = Array.from({length:n}, (_, i) => cur[i] || {h:'', auto:null, icon:'note'});
@@ -4359,8 +4366,17 @@ function wireSettings(R){
 // ---------- Snapshots: presentation and exports ----------
 // A slide as a self-contained node: charts become pictures, nothing is
 // editable, the editing-only controls and empty placeholders are gone.
-function snapshot(slideEl, interactive){
+function snapshot(slideEl, interactive, print){
   const clone = slideEl.cloneNode(true);
+  if(print && clone.querySelector('.slide-table-scroll table:not(.file-table)')){
+    const sid = slideEl.dataset.sid, s = S.cfg.slides.find(slide => slide.id === sid);
+    const compact = document.createElement('template');
+    compact.innerHTML = slideTableHtml(S.report,s,true);
+    applyEdits(compact.content,sid);
+    const table = $('table',compact.content);
+    if(table?.rows.length > 12) table.setAttribute('data-tight-print','');
+    $('.slide-table-scroll',clone).replaceWith(compact.content);
+  }
   const page = slideEl.closest('.s-frame').dataset.page;
   if(+page > 1) clone.dataset.sid += '-page-' + page;
   // Embed only the visible rectangle in the client-facing copy. The editor
@@ -4404,13 +4420,13 @@ function snapshot(slideEl, interactive){
   clone.style.transform = 'none';
   return clone;
 }
-async function deckSnapshots(interactive = false){
+async function deckSnapshots(interactive = false, print = false){
   const slides = $$('#deck .s-frame > .slide');
   try{
     await Promise.all($$('#deck .mock-screen img').map(img => img.decode()));
     await Promise.all($$('#deck .brief-client-logo img').map(img => img.briefReady));
     if(slides.some(s => !s.isConnected)) return [];
-    return slides.map(sl => snapshot(sl, interactive));
+    return slides.map(sl => snapshot(sl, interactive, print));
   }catch{ toast('تصویر آماده نشد. گزارش را دوباره باز کن.'); return []; }
 }
 
@@ -4426,7 +4442,7 @@ async function openPresent(i){
     <button type="button" class="btn sm" data-p="next">بعدی</button><button type="button" class="btn sm" data-p="close">خروج (Esc)</button></div>`;
   document.body.appendChild(ov);
   ov.addEventListener('click', e => {
-    if(e.target.closest('.tara-picker')) return;
+    if(e.target.closest('.tara-picker,.slide-table-scroll,.publisher-list')) return;
     const b = e.target.closest('[data-p]');
     if(b){ b.dataset.p === 'close' ? closePresent() : stepPresent(b.dataset.p === 'next' ? 1 : -1); return; }
     stepPresent(1);
@@ -4459,7 +4475,7 @@ function closePresent(){
 }
 document.addEventListener('keydown', e => {
   if(!$('#present')) return;
-  if(e.key !== 'Escape' && e.target.closest('.tara-picker')) return;
+  if(e.key !== 'Escape' && e.target.closest('.tara-picker,.slide-table-scroll,.publisher-list')) return;
   if(e.key === 'Escape') closePresent();
   else if(['ArrowLeft', 'PageDown', ' ', 'Enter'].includes(e.key)){ e.preventDefault(); stepPresent(1); }
   else if(['ArrowRight', 'PageUp', 'Backspace'].includes(e.key)){ e.preventDefault(); stepPresent(-1); }
@@ -4496,7 +4512,7 @@ function flattenGallery(slide){
   gallery.style.setProperty('--sample-scale', Math.min(1, (1152 / cols - 12) / 496, (470 / rows - 34) / 360));
 }
 async function exportPdf(){
-  const slides = await deckSnapshots();
+  const slides = await deckSnapshots(false,true);
   if(!slides.length) return;
   const box = $('#printDeck');
   box.innerHTML = '';
@@ -4510,7 +4526,7 @@ async function exportPdf(){
   }
   slides.forEach(sl => {
     flattenGallery(sl);
-    const list = sl.querySelector('.publisher-list');
+    const list = sl.querySelector('.publisher-list,.slide-table-scroll:has(.file-table)');
     if(!list){ appendPage(sl); return; }
     const table = list.querySelector('table');
     const rows = Array.from(table.tBodies[0].rows);
@@ -4609,7 +4625,7 @@ async function exportHtml(){
       library = await res.text();
     }
     for(const [i,slide] of slides.entries()){
-      if(slide.querySelector('.publisher-list')){
+      if(slide.querySelector('.publisher-list,.slide-table-scroll')){
         // Keep this table readable and scrollable even in script-free file previews.
         pictures.push(`<div class="publisher-preview">${slide.outerHTML}</div>`);
         continue;
@@ -4646,12 +4662,13 @@ html,body{margin:0;background:#F2EDE1;}
 .brief-viewer .x-nav a{color:#323232;white-space:nowrap;text-decoration:none;padding:4px 10px}
 .brief-viewer .x-frame{margin-bottom:20px;scroll-margin-top:72px}
 @media screen and (max-width:760px){
-  .brief-viewer .x-frame:has(.brief-content,.s-body>.s-table){height:auto;aspect-ratio:auto}
-  .brief-viewer .x-frame:has(.brief-content,.s-body>.s-table) .slide{position:relative;width:100%;height:auto;padding:16px;transform:none!important}
-  .brief-viewer .brief-sheet:has(.brief-content,.s-body>.s-table) :is(.slide-surface,.s-body,.s-foot,.brief-hero,.slide-annotation){position:relative;inset:auto;height:auto}
-  .brief-viewer .brief-sheet:has(.brief-content,.s-body>.s-table) .s-body{overflow-x:auto;margin:14px 0}
+  .brief-viewer .x-frame:has(.brief-content,.s-body>.slide-table-scroll){height:auto;aspect-ratio:auto}
+  .brief-viewer .x-frame:has(.brief-content,.s-body>.slide-table-scroll) .slide{position:relative;width:100%;height:auto;padding:16px;transform:none!important}
+  .brief-viewer .brief-sheet:has(.brief-content,.s-body>.slide-table-scroll) :is(.slide-surface,.s-body,.s-foot,.brief-hero,.slide-annotation){position:relative;inset:auto;height:auto}
+  .brief-viewer .brief-sheet:has(.brief-content,.s-body>.slide-table-scroll) .s-body{overflow-x:auto;margin:14px 0}
   .brief-viewer .brief-sheet .brief-content,.brief-viewer .brief-sheet .s-table{zoom:1!important}
   .brief-viewer .brief-sheet .s-table{min-width:560px}
+  .brief-viewer .brief-content:has(.slide-table-scroll){height:auto}
   .brief-viewer .brief-hero{padding:18px}
   .brief-viewer .brief-overview .s-body{top:auto!important}
   .brief-viewer .brief-logo-box{min-width:0;width:min(134px,45%);height:56px;padding:8px 12px}
@@ -4677,10 +4694,10 @@ ${taraViewerCss}
 .picture-deck img{display:block;width:100%;height:auto;margin:0 auto 8px}
 .publisher-preview .slide{position:relative;width:auto;height:auto;min-height:0;padding:16px;transform:none!important}
 .publisher-preview :is(.slide-surface,.s-head,.s-body,.s-foot,.slide-annotation){position:relative;inset:auto;width:auto;height:auto}
-.publisher-preview .publisher-list{height:auto;max-height:min(65vh,470px);margin:14px 0}
+.publisher-preview :is(.publisher-list,.slide-table-scroll){height:auto;max-height:min(65vh,470px);margin:14px 0}
 .publisher-preview .s-table{min-width:540px}
 .publisher-preview .s-logo-btn img{width:auto;height:44px}
-.brief-viewer .publisher-list{max-height:65vh}
+.brief-viewer :is(.publisher-list,.slide-table-scroll){max-height:65vh}
 @media screen and (max-width:760px){.story-content .publisher-list{height:auto;max-height:min(60dvh,430px)}}
 html:not(.live-deck),html:not(.live-deck) body{height:auto;overflow:auto}
 html:not(.live-deck) .x-nav,html:not(.live-deck) .x-deck,.live-deck .picture-deck{display:none}
@@ -4833,7 +4850,7 @@ function startHtmlViewer(){
   prev.onclick = () => show(active - 1);
   next.onclick = () => show(active + 1);
   document.addEventListener('keydown', e => {
-    if(e.altKey || e.ctrlKey || e.metaKey || e.target.matches('input,select,textarea')) return;
+    if(e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input,select,textarea,.slide-table-scroll,.publisher-list')) return;
     if(['ArrowLeft','PageDown'].includes(e.key)) show(active + 1);
     else if(['ArrowRight','PageUp'].includes(e.key)) show(active - 1);
     else if(e.key === 'Home') show(0);
