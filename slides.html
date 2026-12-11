@@ -304,7 +304,7 @@
     .card{padding:18px 16px;}
     .camp-row{grid-template-columns:auto minmax(0,1fr) 120px;}
     .camp-row .cs{display:none;}
-    .row-x{display:none !important;}
+    .row-x:not(.delivery-list .row-x){display:none !important;}
   }
   @media print{
     @page{size:1280px 720px;margin:0;}
@@ -496,6 +496,9 @@
   .s-table tr.oth td{color:#6B6E7C;}
   .s-table.dense{font-size:15px;}
   .publisher-list{height:100%;overflow:auto;overscroll-behavior:contain}
+  .delivery-list .row-x{top:50%;left:4px;z-index:1}
+  body.editing .delivery-list .row-x{display:block}
+  .delivery-list td:first-child{padding-left:30px}
   .publisher-list th{position:sticky;top:0;z-index:1}
   .s-table.dense td{padding:8px 14px;}
   .s-table.dense th{padding:10px 14px;font-size:14px;}
@@ -1380,11 +1383,20 @@ function syncBriefLayout(R, cfg){
     cfg.briefActive = brief;
   }
   const layout = brief ? 'deliveryAddedBrief' : 'deliveryAdded';
-  if(R.id === 'appliance-city' && !cfg[layout]){
-    for(const type of Object.keys(deliveryReports)){
-      if(!cfg.slides.some(s => s.type === type)) cfg.slides.push(newSlide(R,type,'delivery-' + type));
+  if(deliveryPart(R) && !cfg[layout]){
+    for(const kind of Object.keys(deliveryReports)){
+      if(!cfg.slides.some(s => s.type === kind)) cfg.slides.push(newSlide(R,kind,'delivery-' + kind),newSlide(R,kind+'-table','delivery-' + kind + '-table'));
     }
     cfg[layout] = true;
+  }
+  for(const slides of [cfg.slides,cfg.alternateSlides]){
+    if(!Array.isArray(slides)) continue;
+    for(let i=0; i<slides.length; i++){
+      const slide = slides[i];
+      if(!Object.hasOwn(deliveryReports,slide.type) || slide.deliveryView || slide.source === 'file') continue;
+      slide.deliveryView = 'summary';
+      slides.splice(i+1,0,{...slide,id:slide.id+'-table',title:deliveryReports[slide.type].detail,deliveryView:'table'});
+    }
   }
 }
 function isMessageCampaign(R, row){
@@ -1402,7 +1414,8 @@ function taraBlackFridayTemplate(R){
   return template ? store.get(cfgKeyOf(tara, template.id), null) : null;
 }
 const SLIDE_TYPES = {
-  publishers:'گزارش پابلیشر', items:'گزارش محتوا',
+  publishers:'آمار کلی پابلیشر', items:'آمار کلی محتوا',
+  'publishers-table':'جدول پابلیشر', 'items-table':'جدول محتوا',
   briefOverview:'نمای کلی یک‌صفحه‌ای', briefShares:'شاخص‌ها و سهم مدیوم‌ها', briefTable:'شاخص‌ها و جدول',
   findings:'جمع‌بندی کمپین', gallery:'نمونه تبلیغات اجرا شده',
   desktop:'اسکرین‌شات دسکتاپ', mobile:'اسکرین‌شات موبایل',
@@ -1410,7 +1423,9 @@ const SLIDE_TYPES = {
 };
 const ADD_SLIDES = ['chart', 'table', 'kpis', 'campaigns', 'text', 'findings', 'gallery', 'section', 'desktop', 'mobile'];
 const deliveryPart = R => R.parts.find(part => part.id === 'appliance-city');
-const addSlideTypes = R => deliveryPart(R) ? [...ADD_SLIDES,...Object.keys(deliveryReports)] : ADD_SLIDES;
+const deliveryEnabled = (R, kind) => S.cfg.deliveryOptions?.[kind]?.enabled ?? !!deliveryPart(R);
+const addSlideTypes = R => [...ADD_SLIDES,...Object.keys(deliveryReports).filter(kind => deliveryEnabled(R,kind))
+  .flatMap(kind => [kind,kind+'-table'])];
 const isMockup = s => ['desktop','mobile','gallery'].includes(s.type);
 const MAX_SAMPLE_COUNT = 12;
 $('#slideCss').append(Array.from({length:MAX_SAMPLE_COUNT}, (_, i) => {
@@ -1933,7 +1948,7 @@ function parseNum(v){
 }
 // All sheets of a workbook (or the one table of a CSV) as {headers, rows},
 // cut to sane sizes. The header row is the first row with anything in it.
-async function readTableFile(file){
+async function readTableFile(file, raw = false){
   const X = await loadXlsx();
   const buf = await file.arrayBuffer();
   const csv = /\.csv$/i.test(file.name) || /text\/csv/.test(file.type);
@@ -1942,7 +1957,7 @@ async function readTableFile(file){
   if(wb.SheetNames.length > FILE_MAX_SHEETS) throw new Error('file_limits');
   const sheets = Object.create(null);
   wb.SheetNames.forEach(name => {
-    const grid = X.utils.sheet_to_json(wb.Sheets[name], {header:1, raw:false, defval:''});
+    const grid = X.utils.sheet_to_json(wb.Sheets[name], {header:1, raw, defval:''});
     const start = grid.findIndex(r => r.some(c => c !== ''));
     if(start < 0) return;
     const rows = grid.slice(start + 1).filter(r => r.some(c => c !== ''));
@@ -2231,66 +2246,120 @@ function renderBrief(R,s,num){
     <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,kicker);
   return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? '' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R, s, num)}</section>`;
 }
-function deliveryTable(headers, rows){
-  return '<table class="s-table dense"><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') +
-    '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+const deliverySourceKey = (R, kind) => 'delivery-source|' + R.id + '|' + kind;
+function deliverySource(R,kind){
+  return R.deliverySources?.[kind] || (deliveryPart(R)
+    ? {source:'sheet',workbook:deliveryPart(R).spreadsheetId,tab:deliveryReports[kind].tab} : {});
+}
+function deliveryFileRows(table,kind){
+  const rows = table.rows.map(cells => Object.fromEntries(table.headers.map((header,i) => [header,cells[i]])));
+  rows.headers = table.headers;
+  return parseDeliveryRows(core,rows,kind);
+}
+async function refreshDelivery(R,kind){
+  const config = deliverySource(R,kind);
+  let rows;
+  try{
+    if(config.source === 'file') rows = deliveryFileRows(config.sheets[config.tab],kind);
+    else if(config.workbook && config.tab){
+      if(!R.deliverySources?.[kind]) rows = parseDeliveryRows(core,await core.fetchSheetData(config.workbook,config.tab),kind);
+      else{
+        const query = new URLSearchParams({spreadsheetId:config.workbook,sheet:config.tab,deliveryReport:R.id,deliveryKind:kind});
+        const res = await fetch('/api/sheet-data?' + query);
+        const data = await res.json();
+        if(res.status === 401) window.dashAuth.expired();
+        if(!res.ok) throw new Error('دسترسی به شیت یا نام تب را بررسی کن.');
+        rows = deliveryFileRows(data,kind);
+      }
+    }else throw new Error('منبع را در تنظیمات گزارش انتخاب کن.');
+    (R.delivery ||= {})[kind] = {rows};
+  }catch(error){ (R.delivery ||= {})[kind] = {error:error.message}; }
+}
+async function loadDeliverySources(R){
+  R.deliverySources = {};
+  try{
+    const res = await fetch('/api/store?prefix=' + encodeURIComponent('delivery-source|' + R.id + '|'));
+    if(res.status === 401) window.dashAuth.expired();
+    const {items,code} = await res.json();
+    if(!res.ok && code !== 'no_store') throw Error('خواندن تنظیمات منبع گزارش ممکن نشد. صفحه را دوباره باز کن.');
+    if(res.ok){
+      for(const kind of Object.keys(deliveryReports)){
+        const value = items?.[deliverySourceKey(R,kind)]?.value;
+        if(value) R.deliverySources[kind] = value;
+      }
+    }
+  }catch(error){
+    R.delivery = Object.fromEntries(Object.keys(deliveryReports).map(kind => [kind,{error:error.message}]));
+    return;
+  }
+  await Promise.all(Object.keys(deliveryReports).filter(kind => deliverySource(R,kind).source)
+    .map(kind => refreshDelivery(R,kind)));
 }
 function deliveryPages(R,s,first){
-  const spec = deliveryReports[s.type], source = R.delivery?.[s.type], part = deliveryPart(R);
-  const publisher = s.type === 'publishers', data = baseSlideData(s);
+  const kind = s.type, spec = deliveryReports[kind], source = R.delivery?.[kind];
+  const publisher = kind === 'publishers', table = s.deliveryView === 'table';
+  const options = S.cfg.deliveryOptions?.[kind], data = baseSlideData(s);
   const pages = [];
-  function page(label,body){
-    pages.push(`<section class="slide">${slideHead(R,s,[label,periodOf(data)].filter(Boolean).join(' · '))}
+  function page(body){
+    pages.push(`<section class="slide">${slideHead(R,s,periodOf(data))}
       <div class="s-body">${body}</div>${slideFoot(R, s, first + pages.length)}</section>`);
   }
   if(!source || source.error){
-    page(spec.summary,'<div class="s-empty">خواندن تب ' + esc(spec.tab) + ' ناموفق بود. ' + esc(source?.error || '') + '</div>');
+    page('<div class="s-empty">' + esc(source?.error || 'منبع را در تنظیمات گزارش انتخاب کن.') + '</div>');
     return pages;
   }
   const eff = effectiveOf(s), selection = slideSelection(R,eff), parts = slideParts(R,s);
   const today = core.todayStr();
-  const rows = (!parts || parts.includes(part.id)) && data.win ? source.rows.flatMap(row => {
+  const defaultPart = R.parts.find(part => part.spreadsheetId === deliverySource(R,kind).workbook) || deliveryPart(R) || R.parts[0];
+  const campaignParts = new Map();
+  if(R.merged) allRows(R).forEach(row => {
+    const {part,raw} = splitKey(R,row.campaign);
+    if(!campaignParts.has(raw) || part === defaultPart) campaignParts.set(raw,part);
+  });
+  const filter = options?.dedicated || 'all';
+  const rows = source.rows.flatMap(row => {
+    const part = campaignParts.get(row.campaign) || defaultPart;
     const campaign = pkey(R,part,row.campaign);
-    if(!row.date || row.end >= today || row.end < row.date || (selection !== 'ALL' && !selection.has(campaign))) return [];
+    if(!/^\d{8}$/.test(row.date) || !/^\d{8}$/.test(row.end) || row.end >= today || row.end < row.date || (parts && !parts.includes(part.id)) ||
+       (selection !== 'ALL' && !selection.has(campaign)) ||
+       (filter !== 'all' && row.dedicated !== (filter === 'dedicated'))) return [];
     const scoped = {...row,campaign};
-    return data.includesCurrent(scoped) ? [scoped] : [];
-  }) : [];
-  if(!rows.length){
-    const days = source.rows.map(r => r.date).filter(Boolean).sort();
-    const available = days.length ? ' · بازهٔ داده‌های تب ' + periodLabel(days[0],days[days.length-1]) : '';
-    page(spec.summary,'<div class="s-empty">برای بازه و کمپین‌های انتخاب‌شده داده‌ای ثبت نشده است.' + esc(available) + '</div>');
+    return data.win && data.includesCurrent(scoped) ? [scoped] : [];
+  });
+  const result = summarizeDelivery(rows,publisher,row => {
+    const mapped = mediumOf(R,row.campaign);
+    return mapped !== 'سایر' || S.cfg.mediums?.[row.campaign] ? mapped :
+      S.cfg.deliveryNames?.[kind + ':' + row.medium] || core.campaignTypeGroup(row.medium) || row.medium || mapped;
+  },publisher && options?.dedicated === undefined);
+  const empty = '<div class="s-empty">برای این انتخاب داده‌ای ثبت نشده است.</div>';
+  if(!rows.length){ page(empty); return pages; }
+  if(!table){
+    const label = publisher ? 'تعداد پابلیشر' : 'تعداد محتوا';
+    const cards = [['total',publisher ? 'کل پابلیشرهای دارای نمایش' : 'کل محتواها',result.count]];
+    if(publisher) cards.push(['dedicated','پابلیشرهای اختصاصی',result.dedicated]);
+    cards.push(...result.mediums.map(([medium,count]) => [JSON.stringify(medium),label + ' · ' + medium,count]));
+    for(let i=0; i<cards.length; i+=12){
+      const batch = cards.slice(i,i+12);
+      page(kpiGrid(batch.length,batch.map(([key,name,value]) => `<div class="kpi-t">
+        ${metricIcon({id:kind,dflt:publisher ? 'audience' : 'items'})}${E('l:'+key,esc(name),'','div','kpi-l')}
+        ${E('v:'+key,fa(value),'','div','kpi-v')}</div>`).join('')));
+    }
     return pages;
-  }
-  const result = summarizeDelivery(rows,publisher,row => S.cfg.deliveryNames?.[s.type + ':' + row.medium] || row.medium);
-  const label = publisher ? 'تعداد پابلیشر' : 'تعداد محتوا';
-  const cards = [[publisher ? 'کل پابلیشرهای دارای نمایش' : 'کل محتواها',result.count]];
-  if(publisher) cards.push(['پابلیشرهای اختصاصی',result.dedicated]);
-  cards.push(...result.mediums.map(([medium,count]) => [label + ' · ' + medium,count]));
-  for(let i=0; i<cards.length; i+=12){
-    const batch = cards.slice(i,i+12);
-    page(spec.summary,kpiGrid(batch.length,batch.map(([name,value]) => `<div class="kpi-t">
-      ${metricIcon({id:s.type,dflt:publisher ? 'audience' : 'items'})}<div class="kpi-l">${esc(name)}</div>
-      <div class="kpi-v">${fa(value)}</div></div>`).join('')));
   }
   const keys = selectedDeliveryColumns(s), columns = deliveryColumns(s);
-  const headings = keys.map(key => columns[key]);
-  function cell(r,key){
-    if(key === 'name' || key === 'medium') return r[key];
-    if(key === 'ctr') return r.impressions ? fa(100*r.clicks/r.impressions,2) + '٪' : '—';
-    if(key === 'cpc') return r.clicks ? fa(r.cost/r.clicks) : '—';
-    if(key === 'cost_per_goal') return r.goal ? fa(r.cost/r.goal) : '—';
-    return fa(r[key]);
+  function cell(row,key){
+    if(key === 'name' || key === 'medium') return row[key];
+    if(key === 'dedicated') return row.dedicated === null ? 'نامشخص' : row.dedicated ? 'اختصاصی' : 'غیراختصاصی';
+    if(key === 'ctr') return row.impressions ? fa(100*row.clicks/row.impressions,2) + '٪' : '—';
+    if(key === 'cpc') return row.clicks ? fa(row.cost/row.clicks) : '—';
+    if(key === 'cost_per_goal') return row.goal ? fa(row.cost/row.goal) : '—';
+    return fa(row[key]);
   }
-  if(!keys.length){
-    page(spec.detail,'<div class="s-empty">ستونی برای جدول انتخاب نشده است.</div>');
-    return pages;
-  }
-  const step = publisher ? Math.max(result.details.length,1) : 8;
-  for(let i=0; i < result.details.length; i+=step){
-    const table = deliveryTable(headings,result.details.slice(i,i+step).map(r => keys.map(key => cell(r,key))));
-    page(spec.detail,publisher ? `<div class="publisher-list" tabindex="0" role="region" aria-label="فهرست پابلیشرهای اختصاصی">${table}</div>` : table);
-  }
-  if(!result.details.length) page(spec.detail,'<div class="s-empty">برای این انتخاب داده‌ای ثبت نشده است.</div>');
+  if(!keys.length || !result.details.length){ page(keys.length ? empty : '<div class="s-empty">ستونی برای جدول انتخاب نشده است.</div>'); return pages; }
+  const head = keys.map(key => `<th>${E('h:'+key,esc(columns[key]),'','span')}</th>`).join('');
+  const body = result.details.map(row => `<tr data-row="${esc(row.key)}">${keys.map((key,i) => `<td data-excel-type="${Object.hasOwn(deliveryMeasures,key) ? 'number' : 'text'}">
+    ${E('c:'+row.key+':'+key,esc(cell(row,key)),'','span')}${i === 0 ? `<button type="button" class="row-x" data-hide="${esc(row.key)}" aria-label="حذف ردیف">×</button>` : ''}</td>`).join('')}</tr>`).join('');
+  page(`<div class="publisher-list delivery-list" tabindex="0" role="region" aria-label="${esc(spec.detail)}"><table class="s-table dense"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`);
   return pages;
 }
 function renderMockups(R, s, num, slots){
@@ -2531,14 +2600,9 @@ async function openReport(R, view){
       if(S.report !== R) return;
     }
     // The report inherits campaign types from the source's active template.
-    const delivery = deliveryPart(R);
     await Promise.all([
       ...[R.id, ...sources.map(p => p.id)].map(id => remoteLoad(id + '|')),
-      ...(delivery ? Object.keys(deliveryReports).map(async kind => {
-        R.delivery ||= {};
-        try{ R.delivery[kind] = {rows:await loadDeliveryRows(core,delivery.spreadsheetId,kind)}; }
-        catch(error){ R.delivery[kind] = {error:error.message}; }
-      }) : [])
+      loadDeliverySources(R)
     ]);
     if(S.report !== R) return;
     R.campaignTypeSources = new Map(sources.map(part => [part.id, {part, cfg:store.get(cfgKey(part), null)}]));
@@ -2587,7 +2651,7 @@ function backBar(R){
   </div><div class="deck-actions" id="deckActions"></div></div>`;
 }
 
-function enabledSlides(){ return S.cfg.slides.filter(s => s.on !== false); }
+function enabledSlides(){ return S.cfg.slides.filter(s => s.on !== false && (!Object.hasOwn(deliveryReports,s.type) || deliveryEnabled(S.report,s.type))); }
 function destroyCharts(){ S.charts.forEach(c => c.destroy()); S.charts = []; }
 function savedLabel(){
   return S.cfg.tplSavedAt ? 'قالب ذخیره‌شده: ' + new Date(S.cfg.tplSavedAt).toLocaleString('fa-IR', {month:'long', day:'numeric', hour:'2-digit', minute:'2-digit'}) : 'هنوز قالبی ذخیره نشده';
@@ -2795,7 +2859,7 @@ function renderDeck(R){
   $('#view').innerHTML = backBar(R) + `<div class="deck" id="deck">${slides.map((s, i) => `
     <div class="slide-item" data-sid="${esc(s.id)}">
       <div class="slide-tools">
-        <span class="lbl"><button type="button" class="slide-grip" data-sgrip title="بکش تا ترتیب اسلاید عوض بشه" aria-label="جابه‌جا کردن اسلاید">⠿</button><b>${fa(i + 1)}</b>${esc(SLIDE_TYPES[s.type] || s.type)}${isEdited(s.id) ? ' <span class="badge">ویرایش‌شده</span>' : ''}${Array.isArray(s.campaigns) ? ` — <span title="این اسلاید فقط کمپین‌های انتخابی خودش رو می‌شمره">${fa(s.campaigns.length)} کمپین انتخابی</span>` : ''}${partsLabel(R, s) ? ` — فقط ${esc(partsLabel(R, s))}` : ''}${s.period && s.period.preset ? ' — بازه‌ی جدا' : ''}${slideGroupOf(s) ? ` <span class="badge" title="گروه اسلاید">${esc(slideGroupOf(s).name || 'گروه')}</span>` : ''}</span>
+        <span class="lbl"><button type="button" class="slide-grip" data-sgrip title="بکش تا ترتیب اسلاید عوض بشه" aria-label="جابه‌جا کردن اسلاید">⠿</button><b>${fa(i + 1)}</b>${esc(SLIDE_TYPES[s.deliveryView === 'table' ? s.type+'-table' : s.type] || s.type)}${isEdited(s.id) ? ' <span class="badge">ویرایش‌شده</span>' : ''}${Array.isArray(s.campaigns) ? ` — <span title="این اسلاید فقط کمپین‌های انتخابی خودش رو می‌شمره">${fa(s.campaigns.length)} کمپین انتخابی</span>` : ''}${partsLabel(R, s) ? ` — فقط ${esc(partsLabel(R, s))}` : ''}${s.period && s.period.preset ? ' — بازه‌ی جدا' : ''}${slideGroupOf(s) ? ` <span class="badge" title="گروه اسلاید">${esc(slideGroupOf(s).name || 'گروه')}</span>` : ''}</span>
         <span class="grp">
           ${isMockup(s) ? mockUpload(s) : ''}
           <button type="button" class="btn sm" data-act="annotation">${annotationText(s.id) ? 'ویرایش توضیحات' : 'افزودن توضیحات'}</button>
@@ -3095,6 +3159,12 @@ function newSlide(R, type, id){
   const defs = defsById(R), ok = id => defs[id] && defs[id].ok;
   const main = mainAction(ok);
   const base = {id: id || type + '-' + uid(), type, on:true, title:SLIDE_TYPES[type]};
+  const kind = type.replace(/-table$/, '');
+  if(Object.hasOwn(deliveryReports,kind)){
+    const table = type.endsWith('-table');
+    return {...base,type:kind,deliveryView:table ? 'table' : 'summary',
+      title:table ? deliveryReports[kind].detail : deliveryReports[kind].summary};
+  }
   if(type === 'chart') Object.assign(base, {title:'نمودار', dim:'day', chart:'combo', metrics:['cost', main]});
   if(type === 'table') Object.assign(base, {title:'جدول مقایسه', dim:'campaign', maxRows:10, metrics:['cost', 'costShare', main].filter(ok)});
   if(type === 'kpis') Object.assign(base, {title:'آمار کلی', metrics:['cost', main].filter(ok)});
@@ -3116,7 +3186,7 @@ function resetSlide(R, sid){
   if(i < 0) return;
   const s = list[i];
   const builtIn = (S.skin === 'brief' ? briefSlides(R) : defaultSlides(R)).find(d => d.id === sid);
-  list[i] = Object.assign(builtIn || newSlide(R, s.type, sid), {on: s.on !== false}, s.group ? {group: s.group} : {});
+  list[i] = Object.assign(builtIn || newSlide(R, s.deliveryView === 'table' ? s.type+'-table' : s.type, sid), {on: s.on !== false}, s.group ? {group: s.group} : {});
   if(S.cfg.tpl) delete S.cfg.tpl[sid];
   delete S.edits[sid];
   saveCfg();
@@ -3208,7 +3278,8 @@ function renderSettings(R){
     const usable = slideMetrics.filter(m => !(m.groupOnly && ['kpis','briefOverview','briefShares'].includes(s.type)));
     const standard = usable.filter(m => !m.extra);
     const extras = usable.filter(m => m.extra);
-    const fileLayout = FILE_LAYOUT[s.type];
+    const deliverySlide = Object.hasOwn(deliveryReports,s.type);
+    const fileLayout = deliverySlide && s.source !== 'file' ? null : FILE_LAYOUT[s.type];
     const chartLimit = s.type !== 'chart' ? '' : ['doughnut','ranking'].includes(s.chart)
       ? ' (فقط اولین مورد)' : ' (دو مورد اول)';
     const fileSrc = !!fileLayout && s.source === 'file';
@@ -3240,7 +3311,7 @@ function renderSettings(R){
           ${columns.map(c => `<label class="check"><input type="checkbox" data-s="${i}" data-fval="${c.index}" ${(s.file.valueCols || []).includes(c.index) ? 'checked' : ''}>${esc(c.label)}</label>`).join('') || '<span class="hint">ستون عددی پیدا نشد.</span>'}
         </div></div>${hasFileCards && columns.some(c => c.pct) ? '<p class="hint">برای ستون درصد، کارت اولین مقدار را نمایش می‌دهد.</p>' : ''}` : ''}
       </div>` : ''}`;
-    const mets = fileSrc ? '' : Object.hasOwn(deliveryReports,s.type) ? `<div class="field"><span>ستون‌های جدول جزئیات</span><div class="metric-checks">
+    const mets = fileSrc || (deliverySlide && s.deliveryView !== 'table') ? '' : deliverySlide ? `<div class="field"><span>ستون‌های جدول جزئیات</span><div class="metric-checks">
       ${Object.entries(deliveryColumns(s)).map(([key,title]) => `<label class="check"><input type="checkbox" data-s="${i}" data-delivery-column="${key}" ${selectedDeliveryColumns(s).includes(key) ? 'checked' : ''}>${esc(title)}</label>`).join('')}
       </div></div>` : isMockup(s) || ['cover', 'text', 'campaigns', 'section', 'findings'].includes(s.type) ? '' : !usable.length ?
       '<p class="hint">برای انتخاب متریک‌های این اسلاید، در بخش «اسم متریک‌ها» تیکشان را بزن.</p>' : `
@@ -3294,7 +3365,7 @@ function renderSettings(R){
         ${shareDefs.map(m => `<option value="${esc(m.id)}" ${m.id === current ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>`;
     }).join('')}</div>` : '';
     return `<details class="slide-set ${s.on === false ? 'off' : ''}" id="set-${esc(s.id)}" ${S.focusSlide === s.id ? 'open' : ''}>
-      <summary><button type="button" class="slide-grip" data-setgrip title="بکش تا ترتیب اسلاید عوض بشه" aria-label="جابه‌جا کردن اسلاید" onclick="event.preventDefault()">⠿</button><span class="num">${fa(i + 1)}</span><span class="t">${esc(s.title || SLIDE_TYPES[s.type])}<span class="ty">${esc(SLIDE_TYPES[s.type])}${ownPer ? ' — بازه‌ی جدا' : ''}${own ? ' — کمپین‌های انتخابی' : ''}${only ? ' — فقط ' + esc(partsLabel(R, s)) : ''}</span></span>
+      <summary><button type="button" class="slide-grip" data-setgrip title="بکش تا ترتیب اسلاید عوض بشه" aria-label="جابه‌جا کردن اسلاید" onclick="event.preventDefault()">⠿</button><span class="num">${fa(i + 1)}</span><span class="t">${esc(s.title || SLIDE_TYPES[s.type])}<span class="ty">${esc(SLIDE_TYPES[s.deliveryView === 'table' ? s.type+'-table' : s.type])}${ownPer ? ' — بازه‌ی جدا' : ''}${own ? ' — کمپین‌های انتخابی' : ''}${only ? ' — فقط ' + esc(partsLabel(R, s)) : ''}</span></span>
         <label class="check" onclick="event.stopPropagation()"><input type="checkbox" data-s="${i}" data-prop="on" ${s.on !== false ? 'checked' : ''}>نمایش</label></summary>
       <div class="body">
         ${s.type === 'cover' ? '<p class="hint">عنوان، برچسب و لوگوی جلد از بخش «عنوان و ظاهر» بالا میاد؛ روی خود اسلاید هم قابل ویرایشه.</p>'
@@ -3374,16 +3445,38 @@ function renderSettings(R){
       </div>
     </section>
 
-    ${deliveryPart(R) ? `<section class="card"><h3>نام مدیوم‌های پابلیشر و محتوا</h3>
-      <p class="hint">برای هر مقدار شیت می‌توانی یک نام دلخواه بنویسی. خانهٔ خالی نام اصلی را نشان می‌دهد. مقدارهایی که در یک گزارش نام یکسان دارند با هم جمع می‌شوند.</p>
+    <section class="card"><h3>گزارش پابلیشر و محتوا</h3>
+      <p class="hint">برای Google Sheets، ورک‌بوک را با حساب سرویس داشبورد به اشتراک بگذار. در هر دو منبع، ردیف اول باید نام ستون‌ها باشد.</p>
       ${Object.keys(deliveryReports).map(kind => {
-        const values = [...new Set((R.delivery?.[kind]?.rows || []).map(r => r.medium))].sort();
-        return `<h4>${SLIDE_TYPES[kind]} · <bdi>${kind === 'publishers' ? 'medium' : 'campaign_type'}</bdi></h4>
-          <div class="row">${values.map(raw => {
-            const key = kind + ':' + raw;
-            return `<label class="field"><bdi>${esc(raw)}</bdi><input class="inp" data-delivery-name="${esc(key)}" value="${esc(cfg.deliveryNames?.[key] || '')}" placeholder="${esc(raw)}"></label>`;
-          }).join('')}</div>`;
-      }).join('')}</section>` : ''}
+        const name = kind === 'publishers' ? 'پابلیشر' : 'محتوا';
+        const source = deliverySource(R,kind), file = source.source === 'file';
+        const status = R.delivery?.[kind];
+        const filter = cfg.deliveryOptions?.[kind]?.dedicated ?? '';
+        return `<div class="own-period">
+          <h4>گزارش ${name}</h4>
+          <div class="row"><label class="check"><input type="checkbox" data-delivery-enabled="${kind}" ${deliveryEnabled(R,kind) ? 'checked' : ''}>فعال</label>
+          <label class="field"><span>نمایش‌دهنده</span><select class="inp" data-delivery-filter="${kind}">
+            <option value="" ${!filter ? 'selected' : ''}>پیش‌فرض گزارش</option>
+            ${[['all','همه'],['dedicated','اختصاصی'],['nonDedicated','غیراختصاصی']].map(([value,label]) =>
+              `<option value="${value}" ${filter === value ? 'selected' : ''}>${label}</option>`).join('')}
+          </select></label></div>
+          <form data-delivery-source="${kind}">
+            <label class="field"><span>منبع داده</span><select class="inp" name="source">
+              <option value="sheet" ${file ? '' : 'selected'}>Google Sheets</option><option value="file" ${file ? 'selected' : ''}>فایل Excel یا CSV</option>
+            </select></label>
+            <div class="row" data-source-fields="sheet" ${file ? 'hidden' : ''}>
+              <label class="field"><span>لینک Google Sheets</span><input class="inp" dir="ltr" name="link" value="${file || !source.workbook ? '' : esc('https://docs.google.com/spreadsheets/d/'+source.workbook+'/edit')}"></label>
+              <label class="field"><span>نام تب</span><input class="inp" name="tab" value="${file ? '' : esc(source.tab || '')}"></label>
+            </div>
+            <div data-source-fields="file" ${file ? '' : 'hidden'}>
+              <label class="field"><span>فایل Excel یا CSV</span><input class="inp" type="file" name="workbookFile" accept=".xlsx,.xls,.csv"></label>
+              ${file ? `<label class="field"><span>${esc(source.name)} · شیت</span><select class="inp" name="fileTab">${Object.keys(source.sheets).map(tab => `<option ${source.tab === tab ? 'selected' : ''}>${esc(tab)}</option>`).join('')}</select></label>` : ''}
+            </div>
+            <div class="row"><button type="submit" class="btn sm">ذخیرهٔ منبع ${name}</button><span class="hint" role="status">${status?.error ? esc(status.error) : status?.rows ? fa(status.rows.length) + ' ردیف خوانده شد' : ''}</span></div>
+          </form>
+        </div>`;
+      }).join('')}
+    </section>
     <section class="card"><h3>${budgetOnly ? 'Campaign Nameها' : 'کمپین‌ها و نوع کمپین'} (کل گزارش)</h3>
       <p class="hint">گزارش فقط ${budgetOnly ? 'Campaign Nameهای' : 'کمپین‌های'} تیک‌خورده رو می‌شمره؛ هر اسلاید می‌تونه انتخاب خودش رو داشته باشه (پایین، تنظیمات همون اسلاید). لیست: کمپین‌هایی که تو این بازه دیتا دارن، به ترتیب هزینه.
         «نوع کمپین» هر کمپین پیش‌فرض از ستون Campaign Type شیت (یا اسم کمپین) میاد و کم‌رنگ نوشته شده؛ برای عوض کردنش بنویس، خالی کنی برمی‌گرده به پیش‌فرض. همین تو اسلاید «کمپین‌های اجرا شده»، بُعد «مدیوم» جدول و نمودار، و ستون «نوع کمپین» جدول کمپین‌ها دیده می‌شه.</p>
@@ -3533,12 +3626,65 @@ function wireSettings(R){
     if(!store.set('slides:skin:' + R.id,S.skin)) toast('ذخیرهٔ پوسته ممکن نشد');
     saveCfg(); rerender();
   });
-  $$('[data-delivery-name]',view).forEach(input => input.onchange = () => {
-    const names = cfg.deliveryNames ||= {};
-    const key = input.dataset.deliveryName, value = input.value.trim();
-    if(value) names[key] = value;
-    else delete names[key];
+  const optionsFor = kind => ((cfg.deliveryOptions ||= {})[kind] ||= {});
+  $$('[data-delivery-enabled]',view).forEach(input => input.onchange = () => {
+    const kind = input.dataset.deliveryEnabled;
+    optionsFor(kind).enabled = input.checked;
+    if(input.checked && !cfg.slides.some(s => s.type === kind)){
+      cfg.slides.push(newSlide(R,kind),newSlide(R,kind+'-table'));
+    }
+    saveCfg(); rerender();
+  });
+  $$('[data-delivery-filter]',view).forEach(input => input.onchange = () => {
+    const options = optionsFor(input.dataset.deliveryFilter);
+    if(input.value) options.dedicated = input.value; else delete options.dedicated;
     saveCfg();
+  });
+  $$('[data-delivery-source]',view).forEach(sourceForm => {
+    const fields = sourceForm.elements;
+    const sourceInput = fields.namedItem('source');
+    const status = $('[role=status]',sourceForm), save = $('button[type=submit]',sourceForm);
+    sourceInput.onchange = () => $$('[data-source-fields]',sourceForm).forEach(block => {block.hidden = block.dataset.sourceFields !== sourceInput.value;});
+    sourceForm.onsubmit = async e => {
+      e.preventDefault();
+      const kind = sourceForm.dataset.deliverySource;
+      save.disabled = true;
+      status.textContent = 'در حال خواندن منبع…';
+      try{
+        let config;
+        if(sourceInput.value === 'sheet'){
+          const link = fields.namedItem('link').value.trim(), tab = fields.namedItem('tab').value.trim();
+          const workbook = /^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]{15,100})(?=\/|\?|#|$)/i.exec(link)?.[1];
+          if(!workbook || !tab || tab.length > 100) throw Error('لینک Google Sheets و نام دقیق تب را وارد کن.');
+          config = {source:'sheet',workbook,tab};
+        }else{
+          const file = fields.namedItem('workbookFile').files[0];
+          const prior = deliverySource(R,kind);
+          if(file){
+            if(file.size > 8 * 1024 * 1024) throw Error('فایل باید کوچک‌تر از ۸ مگابایت باشد.');
+            const all = await readTableFile(file,true);
+            const sheets = Object.fromEntries(Object.entries(all).filter(([,table]) => {
+              try{ deliveryFileRows(table,kind); return true; }catch{ return false; }
+            }));
+            const tab = Object.keys(sheets)[0];
+            if(!tab) throw Error('ستون‌های date، campaign، impressions، clicks و ' + (kind === 'publishers' ? 'publisher' : 'ad_text') + ' را بررسی کن.');
+            config = {source:'file',name:file.name,sheets,tab};
+          }else if(prior.source === 'file') config = {...prior,tab:fields.namedItem('fileTab').value};
+          else throw Error('یک فایل Excel یا CSV انتخاب کن.');
+        }
+        if(JSON.stringify(config).length > FILE_CONFIG_LIMIT) throw Error('حجم داده برای ذخیره زیاد است. فایل کوچک‌تری انتخاب کن.');
+        const response = await fetch('/api/store',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({items:[{key:deliverySourceKey(R,kind),value:config}]})});
+        if(response.status === 401) window.dashAuth.expired();
+        if(response.status === 403) throw Error('تغییر منبع گزارش به حساب مالک نیاز دارد.');
+        if(!response.ok) throw Error('ذخیرهٔ منبع گزارش ممکن نشد.');
+        R.deliverySources[kind] = config;
+        await refreshDelivery(R,kind);
+        if(S.cfg === cfg && sourceForm.isConnected) rerender();
+        if(R.delivery[kind]?.error) toast(R.delivery[kind].error); else toast('منبع گزارش ذخیره شد.');
+      }catch(error){ status.textContent = error.message === 'file_limits' ? 'حد فایل ۱۰ شیت و در هر شیت ۱۰۰۰ ردیف و ۳۰ ستون است.' : error.message; }
+      finally{ save.disabled = false; }
+    };
   });
   const form = $('#formulaForm'), fields = form.elements;
   const removeFormula = $('[data-remove-formula]', form);

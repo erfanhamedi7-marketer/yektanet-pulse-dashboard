@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 10 Dec 2026.
+Last updated: 11 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -296,9 +296,9 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
 
 Numbers typed or pasted into slide content are formatted with Persian digits and thousands separators when the editor loses focus. Annotations and screenshot captions are formatted on save. Saved manual edits are formatted on display, including exports. Dates, times and Latin campaign identifiers keep their original spelling.
 
-Delivery summaries use the campaign KPI grid. Each delivery slide stores its own detail columns. Exclude domain names containing a .com suffix and com-prefixed package names from publisher details after counting unique IDs. The publisher list scrolls in the deck and standalone HTML, including script-free previews. PDF export paginates it.
+Publisher and creative reports have separate editable summary and table slides. Each template controls whether each report is enabled and filters by dedicated status. Campaign type follows the report's campaign mapping. Table rows can be hidden and the tables scroll in the deck and HTML. PDF paginates the tables.
 
-Appliance City slides read `Publishers - Total` and `Items - Total`. Count unique publisher IDs with positive impressions and unique ad IDs. Dedicated publisher detail includes all flagged rows, including clicks on zero-impression rows. Group creative performance by text and medium. Each template can rename publisher `medium` and creative `campaign_type` independently. Detail pages are generated when rendering and included in presentation and exports.
+Appliance City starts with `Publishers - Total` and `Items - Total`. The owner can replace either source per report with a Google Sheets workbook and tab or an uploaded Excel/CSV tab. Custom Google Sheets tabs must match an owner-saved source record and be shared with the service account. Required headers are `date`, `campaign`, `impressions`, `clicks` and `publisher` or `ad_text`. Use IDs for unique counts and a dedicated flag for status filtering. Publisher counts require positive impressions. Flagged publisher detail retains clicks on zero-impression rows and excludes `.com` domain/package names.
 
 ### 6.1 Engine and data
 - Hidden iframe `/index.html?core`. In core mode (`CORE_MODE`, defined at the top of the `index.html` script)

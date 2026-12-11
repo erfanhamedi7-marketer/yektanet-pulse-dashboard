@@ -96,6 +96,20 @@ async function readSheets(spreadsheetId, sheets){
 }
 
 let registryCache;
+async function registeredDeliverySource(report, kind, id, sheets){
+  const store = process.env.STORE_SPREADSHEET_ID;
+  if(!store || sheets.length !== 1 || typeof report !== 'string' || !/^[\w-]{1,120}$/.test(report) ||
+     !['publishers','items'].includes(kind)) return false;
+  const key = `delivery-source|${report}|${kind}`;
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${store}/values/`;
+  const get = range => getClient().request({url:base+encodeURIComponent(range)+'?valueRenderOption=UNFORMATTED_VALUE'});
+  const keys = (await get("'Sheet1'!A:A")).data.values || [];
+  const row = keys.map(([name]) => name).lastIndexOf(key) + 1;
+  if(!row) return false;
+  const cells = (await get(`'Sheet1'!D${row}:Z${row}`)).data.values?.[0] || [];
+  const source = JSON.parse(cells.join('') || '{}');
+  return source?.source === 'sheet' && source.workbook === id && source.tab === sheets[0];
+}
 async function registeredSource(id, sheets) {
   const store = process.env.STORE_SPREADSHEET_ID;
   if (!store || id === store) return false;
@@ -122,15 +136,17 @@ module.exports = async (req, res) => {
     return;
   }
   try {
-    const { spreadsheetId } = req.query;
+    const { spreadsheetId, deliveryReport, deliveryKind } = req.query;
     const raw = req.query.sheet;
     const sheets = [...new Set([].concat(raw || []).filter(Boolean))];
-    if (!spreadsheetId || !sheets.length) {
+    if (typeof spreadsheetId !== 'string' || !/^[\w-]{15,100}$/.test(spreadsheetId) || !sheets.length || sheets.some(s => typeof s !== 'string')) {
       res.status(400).json({ error: 'Missing spreadsheetId or sheet query param' });
       return;
     }
     if (spreadsheetId === process.env.STORE_SPREADSHEET_ID ||
-        (!ALLOWED_SPREADSHEETS.has(spreadsheetId) && !(await registeredSource(spreadsheetId,sheets)))) {
+        (!ALLOWED_SPREADSHEETS.has(spreadsheetId) && !(deliveryReport
+          ? await registeredDeliverySource(deliveryReport,deliveryKind,spreadsheetId,sheets)
+          : await registeredSource(spreadsheetId,sheets)))) {
       res.status(403).json({ error: 'This spreadsheet is not in the allowed list' });
       return;
     }

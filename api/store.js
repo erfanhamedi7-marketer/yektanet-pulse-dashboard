@@ -88,6 +88,15 @@ module.exports = async (req, res) => {
       if(list.some(it => it.key.startsWith('preferences|')) && session.user.toLowerCase() !== 'e.hamedi'){
         res.status(403).json({error:'owner only'}); return;
       }
+      const delivery = list.filter(it => it.key.startsWith('delivery-source|'));
+      if(delivery.length && session.user.toLowerCase() !== 'e.hamedi'){
+        res.status(403).json({error:'owner only'}); return;
+      }
+      if(delivery.some(({key,value}) => !/^delivery-source\|[\w-]+\|(publishers|items)$/.test(key) ||
+        !value || (value.source === 'sheet' ? !/^[\w-]{15,100}$/.test(value.workbook || '') ||
+          typeof value.tab !== 'string' || !value.tab.trim() || value.tab.length > 100 : value.source !== 'file'))){
+        res.status(400).json({error:'invalid delivery source'}); return;
+      }
       const { rows, height } = await readAll();
       const at = new Map(rows.map(r => [r.key, r.row]));
       const updates = [], appends = [];
