@@ -3077,7 +3077,8 @@ function wireDeck(R){
     if(hide){
       const sid = hide.closest('.slide').dataset.sid;
       (S.edits[sid] = S.edits[sid] || {})['hide:' + hide.dataset.hide] = 1;
-      saveEdits();
+      clearTimeout(editTimer);
+      if(!store.set(S.editKey, S.edits)) toast('ذخیرهٔ حذف ردیف ممکن نشد.');
       hide.closest('[data-row]').remove();
       return;
     }
@@ -4514,6 +4515,7 @@ async function exportPdf(){
     const table = list.querySelector('table');
     const rows = Array.from(table.tBodies[0].rows);
     list.replaceWith(table);
+    if(!rows.length){ appendPage(sl); return; }
     table.tBodies[0].replaceChildren();
     for(let i=0; i<rows.length; i+=8){
       const copy = sl.cloneNode(true);
