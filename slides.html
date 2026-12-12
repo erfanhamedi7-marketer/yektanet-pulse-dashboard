@@ -1945,6 +1945,7 @@ function renderKpis(R, s, num){
 }
 function tableHtml(R, s, d, groups, metricIds, dim, maxRows){
   const defs = defsById(R), all = d.t;
+  const publisher = dim.id === 'publisher';
   // A campaign table may carry each campaign's type beside its name.
   const typeCol = !!s.typeCol && dim.id === 'campaign';
   let shown = groups, rest = [];
@@ -1957,11 +1958,12 @@ function tableHtml(R, s, d, groups, metricIds, dim, maxRows){
   const cells = (rowKey, t) => metricIds.map(id => {
     const v = metricValue(id, t, all);
     const bar = id === 'costShare' && v !== null ? `<i style="width:${Math.max(2, Math.round(v * 0.9))}px"></i>` : '';
-    const val = E('c:' + rowKey + ':' + id, esc(fmtMetric(defs[id], v)), '', 'span');
+    const formatted = publisher && id === 'ctr' && Number.isFinite(v) ? fa(v, v < .1 ? 4 : 2) + '٪' : fmtMetric(defs[id], v);
+    const val = E('c:' + rowKey + ':' + id, esc(formatted), '', 'span');
     return `<td class="n"${darkSkin() && Number.isFinite(v) ? ' data-sort="' + v + '"' : ''}>${bar ? `<div class="bar-cell">${bar}${val}</div>` : val}</td>`;
   }).join('');
   const body = shown.map(g => {
-    const key = rk(g.key);
+    const key = publisher ? g.key : rk(g.key);
     return `<tr data-row="${esc(key)}">
       <td class="nm ${dim.ltr ? 'ltr' : ''}">${E('c:' + key + ':name', esc(g.name), '', 'span')}<button type="button" class="row-x" data-hide="${esc(key)}" title="حذف این ردیف از اسلاید">×</button></td>
       ${typeCol ? `<td>${E('c:' + key + ':type', `<span class="pill">${esc(rawType(R, g.key))}</span>`, '', 'span')}</td>` : ''}
@@ -1974,8 +1976,8 @@ function tableHtml(R, s, d, groups, metricIds, dim, maxRows){
   const dense = shown.length + (rest.length ? 1 : 0) > 8 || metricIds.length > 6;
   return `<table class="s-table ${dense ? 'dense' : ''}"><thead><tr>${head}</tr></thead><tbody>${body}${other}${tot}</tbody></table>`;
 }
-function scrollSlideTable(table){
-  return `<div class="slide-table-scroll" tabindex="0" role="region" aria-label="جدول اسلاید">${table}</div>`;
+function scrollSlideTable(table, paginated = false){
+  return `<div class="slide-table-scroll${paginated ? ' publisher-list' : ''}" tabindex="0" role="region" aria-label="جدول اسلاید">${table}</div>`;
 }
 function slideTableHtml(R, s, print = false){
   if(s.source === 'file') return fileSlideTable(s);
@@ -2469,8 +2471,7 @@ function changeDeliveryTableFilter(s,input){
   else delete s.deliveryMedium;
   saveCfg();
 }
-const PUBLISHERS_PER_CHART = 10;
-function deliveryPages(R,s,first,publisherCharts){
+function deliveryPages(R,s,first){
   const kind = s.type, spec = deliveryReports[kind], source = R.delivery?.[kind];
   const publisher = kind === 'publishers', table = s.deliveryView === 'table';
   const options = S.cfg.deliveryOptions?.[kind], data = baseSlideData(s);
@@ -2491,11 +2492,14 @@ function deliveryPages(R,s,first,publisherCharts){
   const scoped = scopedDeliveryRows(R,s);
   if(s.deliveryView === 'ctr'){
     const ranked = rankDedicatedPublishers(scoped.filter(row => !s.deliveryMedium || mediumFor(row) === s.deliveryMedium));
-    if(!ranked.length) page('<div class="s-empty">برای پابلیشرهای اختصاصی در این انتخاب نمایشی ثبت نشده است.</div>');
-    publisherCharts.set(s.id,ranked);
-    for(let i=0; i<ranked.length; i+=PUBLISHERS_PER_CHART){
-      page(`<div class="s-chart"><canvas data-chart="${esc(s.id)}" data-font="chart" data-publisher-offset="${i}" aria-label="رتبه‌بندی پابلیشرهای اختصاصی بر اساس CTR"></canvas></div>`);
-    }
+    const groups = ranked.map(row => ({key:'publisher:'+row.id, name:row.name, t:row})).filter(group => {
+      const key = 'hide:' + group.key;
+      return !(S.edits[s.id]?.[key] ?? S.cfg.tpl?.[s.id]?.[key]);
+    });
+    const dim = {id:'publisher',label:'نام پابلیشر'};
+    page(groups.length ? scrollSlideTable(tableHtml(R,s,{t:totals(groups.map(g => g.t))},groups,
+      ['impressions','clicks','ctr'],dim,Infinity),true) :
+      '<div class="s-empty">پابلیشر اختصاصی برای نمایش در این انتخاب وجود ندارد.</div>');
     return pages;
   }
   const rows = scoped.filter(row =>
@@ -2574,22 +2578,11 @@ function alpha(hex, a){
   if(h.length !== 6) return hex;
   return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`;
 }
-function drawChart(R, s, canvas, publishers){
+function drawChart(R, s, canvas){
   const th = {...themeOf(R), dark:darkSkin()};
   if(th.dark){
     th.accent = mixHex(th.accent,'#ffffff',0.28);
     th.second = mixHex(th.second,'#ffffff',0.42);
-  }
-  const fontSize = savedFontSize(s.id, 'font:chart');
-  if(publishers){
-    const offset = Number(canvas.dataset.publisherOffset);
-    const shown = publishers.slice(offset,offset+PUBLISHERS_PER_CHART);
-    const spec = {type:'hbar',th,fontSize,publisherCtrMax:publishers[0].ctr,
-      labels:shown.map(row => row.name),
-      series:[{label:'CTR',pct:true,values:shown.map(row => row.ctr)}]};
-    canvas.excelChartRows = indices => publishers.map(row => [row.name, ...indices.map(() => row.ctr)]);
-    chartSpecs.set(canvas, spec);
-    return renderChartSpec(canvas, spec);
   }
   let defs, ms, groups, all;
   if(s.source === 'file'){
@@ -2613,7 +2606,7 @@ function drawChart(R, s, canvas, publishers){
     }
   }
   if(!ms.length) return null;
-  const spec = {type:s.chart || 'combo', th, fontSize, labels:groups.map(g => g.name),
+  const spec = {type:s.chart || 'combo', th, fontSize:savedFontSize(s.id, 'font:chart'), labels:groups.map(g => g.name),
     series:ms.map(id => ({label:defs[id].label, pct:!!defs[id].pct, formula:!!defs[id].formula,
       file:!!defs[id].file, money:!!defs[id].money, values:groups.map(g => metricValue(id, g.t, all))}))};
   const chart = renderChartSpec(canvas, spec);
@@ -2621,14 +2614,12 @@ function drawChart(R, s, canvas, publishers){
   return chart;
 }
 const chartSpecs = new WeakMap();
-function renderChartSpec(canvas, {type, th, labels, series, fontSize, publisherCtrMax}, animate = false){
+function renderChartSpec(canvas, {type, th, labels, series, fontSize}, animate = false){
   const colors = [th.accent, th.second];
   const font = {family:th.dark ? 'TaraReport, ' + FONT : FONT, size:fontSize || 15};
   const textColor = th.dark ? '#d4cbdc' : '#6B6E7C';
   const tooltip = {rtl:true, titleFont:font, bodyFont:font};
-  const publisherChart = publisherCtrMax !== undefined;
-  const publisherPct = v => fa(v, v < .1 ? 4 : 2) + '٪';
-  const tick = def => v => publisherChart ? publisherPct(v) : def.formula ? fmtMetric(def,v) : def.pct ? faPct(v) : faCompact(v);
+  const tick = def => v => def.formula ? fmtMetric(def,v) : def.pct ? faPct(v) : faCompact(v);
   let config;
   if(type === 'doughnut'){
     const def = series[0];
@@ -2663,22 +2654,17 @@ function renderChartSpec(canvas, {type, th, labels, series, fontSize, publisherC
     const valAxis = (def, i) => ({
       position: horizontal ? (i === 0 ? 'bottom' : 'top') : (i === 0 ? 'right' : 'left'),
       beginAtZero:true, grid:{display:i === 0, color:th.dark ? '#ffffff20' : '#F0EBE1'}, border:{display:false},
-      ...(publisherChart && {suggestedMax:publisherCtrMax, reverse:true}),
       ticks:{font, color:textColor, callback:tick(def), maxTicksLimit:6},
       title:{display:true, text:def.label + (def.money ? ' (تومان)' : ''), font:{...font, size:fontSize || 14, weight:'600'}, color:th.dark ? textColor : colors[i]}
     });
     const catAxis = {grid:{display:false}, border:{color:'#E5DFD2'},
-      ticks:{font, color:th.dark ? textColor : '#3E424C', autoSkip:!publisherChart, maxRotation:0, autoSkipPadding:14,
-             callback(v){
-               const name = String(this.getLabelForValue(v)), maxLength = publisherChart ? 36 : 22;
-               const label = name.length > maxLength ? name.slice(0,maxLength-1) + '…' : name;
-               return publisherChart ? `\u2067${label}\u2069  \u2066${publisherPct(series[0].values[v])}\u2069` : label;
-             }}};
+      ticks:{font, color:th.dark ? textColor : '#3E424C', autoSkip:true, maxRotation:0, autoSkipPadding:14,
+             callback(v){ const l = this.getLabelForValue(v); return String(l).length > 22 ? String(l).slice(0, 21) + '…' : l; }}};
     const scales = horizontal ? {y:{...catAxis, position:'right'}, x:valAxis(series[0], 0)} : {x:catAxis, y:valAxis(series[0], 0)};
     if(series[1]) scales[horizontal ? 'x1' : 'y1'] = valAxis(series[1], 1);
     config = {type:'bar', data:{labels, datasets}, options:{indexAxis: horizontal ? 'y' : 'x', scales,
-      plugins:{legend:{display:!publisherChart, position:'top', align:'start', rtl:true, labels:{color:textColor, font:{...font, size:fontSize || 16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
-        tooltip:{...tooltip, callbacks:{label:c => `${c.dataset.label}: ${publisherChart ? publisherPct(c.raw) : fmtMetric(series[c.datasetIndex], c.raw)}`}}}}};
+      plugins:{legend:{position:'top', align:'start', rtl:true, labels:{color:textColor, font:{...font, size:fontSize || 16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
+        tooltip:{...tooltip, callbacks:{label:c => `${c.dataset.label}: ${fmtMetric(series[c.datasetIndex], c.raw)}`}}}}};
   }
   // Sized from the slide's own 1280×720 layout: a responsive chart would
   // measure the scaled-down frame on a phone and draw itself a quarter size.
@@ -3098,9 +3084,8 @@ function renderDeck(R){
   const slides = enabledSlides();
   const hiddenCount = S.cfg.slides.length - slides.length;
   let nextPage = 1;
-  const publisherCharts = new Map();
   const frames = s => {
-    const pages = Object.hasOwn(deliveryReports,s.type) && s.source !== 'file' ? deliveryPages(R,s,nextPage,publisherCharts) : [renderSlide(R,s,nextPage)];
+    const pages = Object.hasOwn(deliveryReports,s.type) && s.source !== 'file' ? deliveryPages(R,s,nextPage) : [renderSlide(R,s,nextPage)];
     nextPage += pages.length;
     return pages.map((html,i) => `<div class="s-frame" data-page="${i+1}" style="${themeVars(R)}">${html}</div>`).join('');
   };
@@ -3160,7 +3145,7 @@ function renderDeck(R){
     applyEdits(slideEl, sid);
     const s = S.cfg.slides.find(x => x.id === sid);
     const cv = $('canvas[data-chart]', slideEl);
-    if(cv){ const c = drawChart(R, s, cv, publisherCharts.get(sid)); if(c) S.charts.push(c); }
+    if(cv){ const c = drawChart(R, s, cv); if(c) S.charts.push(c); }
   });
   syncFooterNames(R, $('#deck'));
   fitFrames();
@@ -3477,10 +3462,17 @@ function wireDeck(R){
     const hide = e.target.closest('[data-hide]');
     if(hide){
       const sid = hide.closest('.slide').dataset.sid;
+      const publisherList = hide.closest('.slide-table-scroll.publisher-list');
       (S.edits[sid] = S.edits[sid] || {})['hide:' + hide.dataset.hide] = 1;
       clearTimeout(editTimer);
       if(!store.set(S.editKey, S.edits)) toast('ذخیرهٔ حذف ردیف ممکن نشد.');
-      hide.closest('[data-row]').remove();
+      if(publisherList){
+        const scroll = publisherList.scrollTop;
+        renderDeck(R);
+        const item = $$('.slide-item').find(el => el.dataset.sid === sid);
+        const list = $('.slide-table-scroll.publisher-list',item);
+        if(list) list.scrollTop = scroll;
+      }else hide.closest('[data-row]').remove();
       return;
     }
     const logo = e.target.closest('[data-logo]');
@@ -4767,7 +4759,7 @@ function wireSettings(R){
 // editable, the editing-only controls and empty placeholders are gone.
 function snapshot(slideEl, interactive, print){
   const clone = slideEl.cloneNode(true);
-  if(print && clone.querySelector('.slide-table-scroll table:not(.file-table)')){
+  if(print && clone.querySelector('.slide-table-scroll:not(.publisher-list) table:not(.file-table)')){
     const sid = slideEl.dataset.sid, s = S.cfg.slides.find(slide => slide.id === sid);
     const compact = document.createElement('template');
     compact.innerHTML = slideTableHtml(S.report,s,true);
