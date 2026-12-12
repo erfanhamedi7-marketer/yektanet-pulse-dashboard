@@ -1,5 +1,5 @@
 (() => {
-  const selector = '#resultsContent table, #resultsContent .chart-box canvas, #deck .s-table, #deck canvas[data-chart]';
+  const selector = '#resultsContent table, #resultsContent .chart-box canvas, #deck .s-table, #deck canvas[data-chart], #deck .slide-item:has(.publisher-ranking)';
   let loading;
   function library() {
     if (!loading) loading = new Promise((resolve, reject) => {

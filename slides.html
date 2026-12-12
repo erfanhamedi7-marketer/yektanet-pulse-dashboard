@@ -313,7 +313,7 @@
     .card{padding:18px 16px;}
     .camp-row{grid-template-columns:auto minmax(0,1fr) 120px;}
     .camp-row .cs{display:none;}
-    .row-x:not(.delivery-list .row-x,.slide-table-scroll .row-x){display:none !important;}
+    .row-x:not(.delivery-list .row-x,.slide-table-scroll .row-x,.publisher-ranking .row-x){display:none !important;}
   }
   @media print{
     @page{size:1280px 720px;margin:0;}
@@ -625,6 +625,15 @@
   .tara-ranking>div{display:grid;grid-template-columns:1.2fr 1.5fr .42fr .65fr;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:16px}
   .tara-ranking i{background:var(--panel);border-radius:8px;overflow:hidden}
   .tara-ranking em{display:block;height:10px;background:linear-gradient(90deg,var(--bright),var(--alt));border-radius:8px}
+  .publisher-ranking .tara-ranking>div{position:relative;}
+  .publisher-ranking .publisher-rank-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .publisher-ranking .tara-feature b{overflow-wrap:anywhere;}
+  .publisher-ranking .row-x{right:-26px;left:auto;}
+  body.editing .publisher-ranking .row-x{display:block;}
+  @media(max-width:640px){
+    body.editing .publisher-ranking .publisher-rank-name{padding-inline-start:28px;}
+    .publisher-ranking .row-x{right:2px;}
+  }
   .tara-findings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center;height:100%;gap:12px}
   .tara-findings article{padding:26px}
   .tara-findings strong{font-size:39px}
@@ -1945,7 +1954,6 @@ function renderKpis(R, s, num){
 }
 function tableHtml(R, s, d, groups, metricIds, dim, maxRows){
   const defs = defsById(R), all = d.t;
-  const publisher = dim.id === 'publisher';
   // A campaign table may carry each campaign's type beside its name.
   const typeCol = !!s.typeCol && dim.id === 'campaign';
   let shown = groups, rest = [];
@@ -1958,12 +1966,11 @@ function tableHtml(R, s, d, groups, metricIds, dim, maxRows){
   const cells = (rowKey, t) => metricIds.map(id => {
     const v = metricValue(id, t, all);
     const bar = id === 'costShare' && v !== null ? `<i style="width:${Math.max(2, Math.round(v * 0.9))}px"></i>` : '';
-    const formatted = publisher && id === 'ctr' && Number.isFinite(v) ? fa(v, v < .1 ? 4 : 2) + '٪' : fmtMetric(defs[id], v);
-    const val = E('c:' + rowKey + ':' + id, esc(formatted), '', 'span');
+    const val = E('c:' + rowKey + ':' + id, esc(fmtMetric(defs[id], v)), '', 'span');
     return `<td class="n"${darkSkin() && Number.isFinite(v) ? ' data-sort="' + v + '"' : ''}>${bar ? `<div class="bar-cell">${bar}${val}</div>` : val}</td>`;
   }).join('');
   const body = shown.map(g => {
-    const key = publisher ? g.key : rk(g.key);
+    const key = rk(g.key);
     return `<tr data-row="${esc(key)}">
       <td class="nm ${dim.ltr ? 'ltr' : ''}">${E('c:' + key + ':name', esc(g.name), '', 'span')}<button type="button" class="row-x" data-hide="${esc(key)}" title="حذف این ردیف از اسلاید">×</button></td>
       ${typeCol ? `<td>${E('c:' + key + ':type', `<span class="pill">${esc(rawType(R, g.key))}</span>`, '', 'span')}</td>` : ''}
@@ -1976,8 +1983,8 @@ function tableHtml(R, s, d, groups, metricIds, dim, maxRows){
   const dense = shown.length + (rest.length ? 1 : 0) > 8 || metricIds.length > 6;
   return `<table class="s-table ${dense ? 'dense' : ''}"><thead><tr>${head}</tr></thead><tbody>${body}${other}${tot}</tbody></table>`;
 }
-function scrollSlideTable(table, paginated = false){
-  return `<div class="slide-table-scroll${paginated ? ' publisher-list' : ''}" tabindex="0" role="region" aria-label="جدول اسلاید">${table}</div>`;
+function scrollSlideTable(table){
+  return `<div class="slide-table-scroll" tabindex="0" role="region" aria-label="جدول اسلاید">${table}</div>`;
 }
 function slideTableHtml(R, s, print = false){
   if(s.source === 'file') return fileSlideTable(s);
@@ -2234,6 +2241,12 @@ function renderSectionSlide(R, s, num){
     <div class="sec-wrap"><span class="sec-bar"></span>${E('title', esc(s.title), 'عنوان بخش', 'h2', 'sec-title')}</div>
     ${slideFoot(R, s, num)}</section>`;
 }
+const RANKING_PAGE_SIZE = 12;
+function rankingLayout(card,rows,extraClass = ''){
+  return `<div class="tara-split${extraClass ? ' ' + extraClass : ''}"><aside class="tara-feature">${card}</aside>
+    <div class="tara-ranking">${rows.map(row => `<div>${row.name}<i><em style="width:${row.width}%"></em></i>
+      ${row.rate}${row.value}${row.action || ''}</div>`).join('')}</div></div>`;
+}
 function renderRanking(R, s, num){
   const file = s.source === 'file';
   const d = file ? fileSlideData(s) : dataFor(s);
@@ -2247,18 +2260,22 @@ function renderRanking(R, s, num){
   const additive = def && !def.pct && !def.formula && (!def.money || id === 'cost');
   const sum = rows.reduce((total,row) => total + row.value,0);
   const share = v => additive ? faPct(100 * v / sum) : '';
-  const shown = rows.slice(0,12);
-  if(additive && rows.length > 12){
-    shown[11] = {key:'__rest',name:'سایر',value:rows.slice(11).reduce((total,row) => total + row.value,0)};
+  const shown = rows.slice(0,RANKING_PAGE_SIZE);
+  if(additive && rows.length > RANKING_PAGE_SIZE){
+    const last = RANKING_PAGE_SIZE - 1;
+    shown[last] = {key:'__rest',name:'سایر',value:rows.slice(last).reduce((total,row) => total + row.value,0)};
   }
   const peak = Math.max(...shown.map(row => row.value));
-  const body = lead ? `<div class="tara-split"><aside class="tara-feature">${fontText('ranking-label', esc(def.label) + ' · بیشترین مقدار')}
+  const body = lead ? rankingLayout(`${fontText('ranking-label', esc(def.label) + ' · بیشترین مقدار')}
       ${fontText('ranking-lead-value', share(lead.value) || fmtMetric(def,lead.value), 'strong')}
       ${fontText('ranking-lead-name', esc(lead.name), 'b')}
-      ${additive ? fontText('ranking-lead-total', faCompact(lead.value) + (def.money ? ' تومان' : ''), 'small') : ''}</aside>
-      <div class="tara-ranking">${shown.map(row => `<div>${fontText('ranking-name:' + row.key, esc(row.name))}<i><em style="width:${100*row.value/peak}%"></em></i>
-      ${fontText('ranking-share:' + row.key, share(row.value), 'b')}
-      ${fontText('ranking-value:' + row.key, additive ? faCompact(row.value) : fmtMetric(def,row.value), 'small')}</div>`).join('')}</div></div>`
+      ${additive ? fontText('ranking-lead-total', faCompact(lead.value) + (def.money ? ' تومان' : ''), 'small') : ''}`,
+      shown.map(row => ({
+        name:fontText('ranking-name:' + row.key, esc(row.name)),
+        width:100*row.value/peak,
+        rate:fontText('ranking-share:' + row.key, share(row.value), 'b'),
+        value:fontText('ranking-value:' + row.key, additive ? faCompact(row.value) : fmtMetric(def,row.value), 'small')
+      })))
     : file ? fileEmpty(s) : '<div class="s-empty">برای این شاخص در بازهٔ انتخابی داده‌ای وجود ندارد.</div>';
   return `<section class="slide">${slideHead(R,s,file ? fileSourceLabel(s) : periodOf(d))}<div class="s-body">${body}</div>${slideFoot(R,s,num)}</section>`;
 }
@@ -2471,6 +2488,44 @@ function changeDeliveryTableFilter(s,input){
   else delete s.deliveryMedium;
   saveCfg();
 }
+const publisherRowKey = row => 'publisher:' + row.id;
+const publisherNameKey = row => 'c:' + publisherRowKey(row) + ':name';
+const publisherCtr = rate => fa(rate, rate < .1 ? 4 : 2) + '٪';
+function visiblePublisherRanks(R,s){
+  const rows = scopedDeliveryRows(R,s).filter(row => !s.deliveryMedium || deliveryMedium(R,s.type,row) === s.deliveryMedium);
+  return rankDedicatedPublishers(rows).filter(row => {
+    const key = 'hide:' + publisherRowKey(row);
+    return !(S.edits[s.id]?.[key] ?? S.cfg.tpl?.[s.id]?.[key]);
+  });
+}
+function publisherRankingPage(lead,rows){
+  const card = `${fontText('ranking-label','CTR · بیشترین مقدار')}
+    ${fontText('ranking-lead-value',publisherCtr(lead.ctr),'strong')}
+    ${E(publisherNameKey(lead),esc(lead.name),'نام پابلیشر','b')}
+    ${fontText('ranking-lead-total',faCompact(lead.clicks) + ' کلیک','small')}`;
+  return rankingLayout(card,rows.map(row => {
+    const key = publisherRowKey(row);
+    return {
+      name:E(publisherNameKey(row),esc(row.name),'نام پابلیشر','span','publisher-rank-name'),
+      width:lead.ctr > 0 ? 100*row.ctr/lead.ctr : 0,
+      rate:fontText('ranking-rate:' + key,publisherCtr(row.ctr),'b'),
+      value:fontText('ranking-clicks:' + key,faCompact(row.clicks),'small'),
+      action:`<button type="button" class="row-x" data-hide="${esc(key)}" aria-label="حذف ردیف">×</button>`
+    };
+  }), 'publisher-ranking');
+}
+function publisherRankingExcel(R,s){
+  const rows = visiblePublisherRanks(R,s);
+  const tally = totals(rows);
+  const metrics = row => `<td>${fa(row.impressions)}</td><td>${fa(row.clicks)}</td>
+    <td>${row.impressions ? publisherCtr(100*row.clicks/row.impressions) : '—'}</td>`;
+  const template = document.createElement('template');
+  template.innerHTML = `<table><thead><tr><th>نام پابلیشر</th><th>نمایش</th><th>کلیک</th><th>CTR</th></tr></thead>
+    <tbody>${rows.map(row => `<tr><td>${E(publisherNameKey(row),esc(row.name),'','span')}</td>${metrics(row)}</tr>`).join('')}
+    <tr><td>مجموع</td>${metrics(tally)}</tr></tbody></table>`;
+  applyEdits(template.content,s.id);
+  return $('table',template.content);
+}
 function deliveryPages(R,s,first){
   const kind = s.type, spec = deliveryReports[kind], source = R.delivery?.[kind];
   const publisher = kind === 'publishers', table = s.deliveryView === 'table';
@@ -2486,22 +2541,18 @@ function deliveryPages(R,s,first){
     page('<div class="s-empty">' + esc(source?.error || 'منبع را در تنظیمات گزارش انتخاب کن.') + '</div>');
     return pages;
   }
+  if(s.deliveryView === 'ctr'){
+    const ranks = visiblePublisherRanks(R,s);
+    if(!ranks.length) page('<div class="s-empty">پابلیشر اختصاصی برای نمایش در این انتخاب وجود ندارد.</div>');
+    for(let i=0; i<ranks.length; i+=RANKING_PAGE_SIZE){
+      page(publisherRankingPage(ranks[0],ranks.slice(i,i+RANKING_PAGE_SIZE)));
+    }
+    return pages;
+  }
   let filter = options?.dedicated || 'all';
   if(table && publisher && s.includeNonDedicated !== undefined) filter = s.includeNonDedicated ? 'all' : 'dedicated';
   const mediumFor = row => deliveryMedium(R,kind,row);
   const scoped = scopedDeliveryRows(R,s);
-  if(s.deliveryView === 'ctr'){
-    const ranked = rankDedicatedPublishers(scoped.filter(row => !s.deliveryMedium || mediumFor(row) === s.deliveryMedium));
-    const groups = ranked.map(row => ({key:'publisher:'+row.id, name:row.name, t:row})).filter(group => {
-      const key = 'hide:' + group.key;
-      return !(S.edits[s.id]?.[key] ?? S.cfg.tpl?.[s.id]?.[key]);
-    });
-    const dim = {id:'publisher',label:'نام پابلیشر'};
-    page(groups.length ? scrollSlideTable(tableHtml(R,s,{t:totals(groups.map(g => g.t))},groups,
-      ['impressions','clicks','ctr'],dim,Infinity),true) :
-      '<div class="s-empty">پابلیشر اختصاصی برای نمایش در این انتخاب وجود ندارد.</div>');
-    return pages;
-  }
   const rows = scoped.filter(row =>
     (filter === 'all' || row.dedicated === (filter === 'dedicated')) &&
     (!table || !s.deliveryMedium || mediumFor(row) === s.deliveryMedium));
@@ -3147,6 +3198,10 @@ function renderDeck(R){
     const cv = $('canvas[data-chart]', slideEl);
     if(cv){ const c = drawChart(R, s, cv); if(c) S.charts.push(c); }
   });
+  $$('#deck .slide-item:has(.publisher-ranking)').forEach(item => {
+    const slide = slides.find(s => s.id === item.dataset.sid);
+    item.excelTable = () => publisherRankingExcel(R,slide);
+  });
   syncFooterNames(R, $('#deck'));
   fitFrames();
   $$('#deck .slide').forEach(fitSlideText);
@@ -3299,6 +3354,12 @@ function wireFontTools(deck){
   $('[data-font-reset]', form).addEventListener('click', () => apply(0));
 }
 
+function syncPublisherName(field){
+  if(!field.closest('.publisher-ranking')) return;
+  $$('[data-k]',field.closest('.slide-item')).forEach(copy => {
+    if(copy !== field && copy.dataset.k === field.dataset.k) copy.innerHTML = field.innerHTML;
+  });
+}
 function wireDeck(R){
   const deck = $('#deck');
   wireFontTools(deck);
@@ -3336,6 +3397,7 @@ function wireDeck(R){
     const sid = slide.dataset.sid;
     (S.edits[sid] = S.edits[sid] || {})[n.dataset.k] = n.innerHTML;
     if(n.dataset.k === 'client') syncFooterNames(R, deck);
+    syncPublisherName(n);
     saveEdits();
     fitSlideText(slide);
   });
@@ -3351,6 +3413,7 @@ function wireDeck(R){
     if(edit[n.dataset.k] === n.innerHTML) return;
     edit[n.dataset.k] = n.innerHTML;
     if(n.dataset.k === 'client') syncFooterNames(R, deck);
+    syncPublisherName(n);
     saveEdits();
     fitSlideText(n.closest('.slide'));
   });
@@ -3462,16 +3525,19 @@ function wireDeck(R){
     const hide = e.target.closest('[data-hide]');
     if(hide){
       const sid = hide.closest('.slide').dataset.sid;
-      const publisherList = hide.closest('.slide-table-scroll.publisher-list');
+      const publisherRanking = hide.closest('.publisher-ranking');
       (S.edits[sid] = S.edits[sid] || {})['hide:' + hide.dataset.hide] = 1;
       clearTimeout(editTimer);
       if(!store.set(S.editKey, S.edits)) toast('ذخیرهٔ حذف ردیف ممکن نشد.');
-      if(publisherList){
-        const scroll = publisherList.scrollTop;
+      if(publisherRanking){
+        const frame = hide.closest('.s-frame');
+        const top = frame.getBoundingClientRect().top;
+        const index = Number(frame.dataset.page) - 1;
         renderDeck(R);
         const item = $$('.slide-item').find(el => el.dataset.sid === sid);
-        const list = $('.slide-table-scroll.publisher-list',item);
-        if(list) list.scrollTop = scroll;
+        const frames = $$('.s-frame',item);
+        const next = frames[Math.min(index,frames.length-1)];
+        if(next) window.scrollBy(0,next.getBoundingClientRect().top-top);
       }else hide.closest('[data-row]').remove();
       return;
     }
@@ -4759,7 +4825,7 @@ function wireSettings(R){
 // editable, the editing-only controls and empty placeholders are gone.
 function snapshot(slideEl, interactive, print){
   const clone = slideEl.cloneNode(true);
-  if(print && clone.querySelector('.slide-table-scroll:not(.publisher-list) table:not(.file-table)')){
+  if(print && clone.querySelector('.slide-table-scroll table:not(.file-table)')){
     const sid = slideEl.dataset.sid, s = S.cfg.slides.find(slide => slide.id === sid);
     const compact = document.createElement('template');
     compact.innerHTML = slideTableHtml(S.report,s,true);
