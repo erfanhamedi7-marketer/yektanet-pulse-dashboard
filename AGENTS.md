@@ -99,7 +99,7 @@ the workbook. Additional source workbooks must be shared with the service accoun
 
 On the main dashboard and the weekly report, `e.hamedi` can open تنظیمات in each section. Every signed-in viewer receives the saved defaults. Weekly defaults use `preferences|weekly|<id>`. The server checks the signed session for every settings write. Storage requires the Vercel `STORE_SPREADSHEET_ID` sheet shared with the service account as Editor.
 
-The default campaign checklists search by label and key. They show full-history spend in tomans, highest first. Budget sections use the daily Blend Data Cost column in these checklists. Search preserves checked campaigns across queries.
+The default campaign checklists search by label and key. They show spend for the last seven complete local days through yesterday in tomans, highest first, including zero-spend options. Budget sections use daily Blend Data Cost. Select all includes hidden search results. The empty saved array means all, including future campaigns, and opens with every row checked.
 
 `dashboard-settings.js` handles campaign and date defaults, KPI and chart selection, section/table visibility, source-column tables, and derived metrics. The owner can save a fixed ISO date range and tick multiple campaigns. Selected source columns and formulas can appear independently in KPI cards and campaign table columns. Table formulas aggregate their operands within each campaign and again across the total row. Each operand is the sum of a source column under the section's data rules. Division by zero displays a dash. Budgeting rows have no date, so their totals cover the campaign lifetime. Dimension and session-comparison sheets retain their independent scopes.
 

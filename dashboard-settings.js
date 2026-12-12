@@ -233,6 +233,31 @@ function dashboardSettings(api) {
     if(!res.ok) throw Error('ذخیره انجام نشد ('+res.status+').');
     if(value) configs.set(p.id,value); else configs.delete(p.id);
   }
+  function recentSpend(p){
+    const date=new Date();
+    const today=api.fromInputDate(api.localIso(date));
+    date.setDate(date.getDate()-7);
+    const start=api.fromInputDate(api.localIso(date));
+    const campaigns=new Map(), names=new Map();
+    const budget=p.kind==='budget';
+    const rows=budget ? p.rawBlend : p.rawCost;
+    for(const row of rows || []){
+      if(!(row.date>=start && row.date<today)) continue;
+      campaigns.set(row.campaign,(campaigns.get(row.campaign) || 0)+row.cost);
+      if(budget){
+        const name=api.normCampaign(row.campaignName);
+        names.set(name,(names.get(name) || 0)+row.cost);
+      }
+    }
+    if(budget) return {campaigns:names,subCampaigns:campaigns};
+    if(p.campaignNameCol){
+      for(const {key} of p.campaignOptions){
+        const name=api.campaignNameOf(p,key);
+        names.set(name,(names.get(name) || 0)+(campaigns.get(key) || 0));
+      }
+    }
+    return {campaigns,campaignNames:names};
+  }
   function editor(p){
     const cfg=config(p);
     const dialog=el('dialog'); dialog.className='settings-dialog'; dialog.dir='rtl';
@@ -280,6 +305,7 @@ function dashboardSettings(api) {
     };
     preset.onchange();
     const picks=new Map();
+    const spend=recentSpend(p);
     for(const slot of api.filterSlots(p)){
       const {stateKey:key,unit:label}=slot;
       const defaults=cfg.filters?.[key] ?? (key==='campaigns' ? (p.defaultCampaigns||[]).map(api.normCampaign) : []);
@@ -290,24 +316,16 @@ function dashboardSettings(api) {
       search.setAttribute('aria-label',search.placeholder);
       search.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.isComposing) e.preventDefault(); });
       const all=el('button',slot.allLabel); all.type='button'; controls.append(search,all);
-      const caption=el('p','خرج‌کرد در کل بازهٔ داده‌ها'); caption.className='settings-campaign-caption';
+      const caption=el('p','خرج‌کرد ۷ روز اخیر تا پایان دیروز'); caption.className='settings-campaign-caption';
       const list=el('div'); list.className='settings-campaign-list';
       const empty=el('div'); empty.setAttribute('role','status');
       box.append(controls,caption,list,empty);
 
-      // Budget filters use allocated budgets in their dashboard menus. Here
-      // both budget lists are ranked by the Cost column of the daily data.
-      const budgetSpend=new Map();
-      if(p.kind==='budget'){
-        for(const row of p.rawBlend || []){
-          const id=slot.key==='main' ? api.normCampaign(row.campaignName) : row.campaign;
-          budgetSpend.set(id,(budgetSpend.get(id) || 0)+row.cost);
-        }
-      }
       const options=slot.universe().map(o=>({
-        key:o.key,label:o.label || o.key,cost:p.kind==='budget' ? (budgetSpend.get(o.key) || 0) : (o.cost || 0)
+        key:o.key,label:o.label || o.key,cost:spend[key].get(o.key) || 0
       })).sort((a,b)=>b.cost-a.cost || a.label.localeCompare(b.label));
-      const inputs=checks(list,options.map(o=>[o.key,o.label]),id=>defaults.includes(id));
+      const selected=new Set(defaults);
+      const inputs=checks(list,options.map(o=>[o.key,o.label]),id=>!selected.size || selected.has(id));
       const rows=options.map(({key,label,cost})=>{
         const row=inputs.get(key).parentElement;
         row.firstElementChild.dir='auto';
@@ -328,7 +346,18 @@ function dashboardSettings(api) {
       }
       search.addEventListener('input',applySearch);
       applySearch();
-      all.onclick=()=>inputs.forEach(input=>input.checked=false);
+      const allChecked=()=>inputs.size>0 && [...inputs.values()].every(input=>input.checked);
+      function updateAll(){
+        all.textContent=allChecked() ? 'برداشتن همهٔ تیک‌ها' : slot.allLabel;
+      }
+      all.disabled=!inputs.size;
+      all.onclick=()=>{
+        const checked=!allChecked();
+        inputs.forEach(input=>input.checked=checked);
+        updateAll();
+      };
+      list.addEventListener('change',updateAll);
+      updateAll();
       picks.set(key,inputs);
     }
     const kpis=group('کارت‌های شاخص');
@@ -423,7 +452,10 @@ function dashboardSettings(api) {
       }));
       if(formulas.some(m=>!m.name)){msg.textContent='نام شاخص را وارد کنید.';return;}
       persist({preset:preset.value,range:preset.value==='Custom'?{from:from.value,to:to.value}:null,
-        filters:Object.fromEntries([...picks].map(([k,inputs])=>[k,chosen(inputs)])),
+        filters:Object.fromEntries([...picks].map(([k,inputs])=>{
+          const keys=chosen(inputs);
+          return [k,keys.length===inputs.size ? [] : keys];
+        })),
         sourceCards:chosen(sourceCards).filter(k=>fields.get(k).checked),
         tableParams:chosen(tableParams).filter(k=>!fields.has(k)||fields.get(k).checked),
         hiddenCards:chosen(visible,false),hiddenLayout:[...(cfg.hiddenLayout||[]).filter(k=>!layoutChecks.has(k)),...chosen(layoutChecks,false)],
