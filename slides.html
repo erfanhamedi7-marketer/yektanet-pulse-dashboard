@@ -2411,7 +2411,8 @@ function topItemsSlide(R,s,rows){
           ${image ? `<img alt="" referrerpolicy="no-referrer" src="${esc(image)}">` : ''}</div>
         <figcaption class="top-item-info">
           ${E('topText:'+medium,esc(text),'متن تبلیغ','div','top-item-text')}
-          <div class="top-item-ctr"><span>CTR</span><bdi dir="ltr">${ctr}</bdi></div>
+          <div class="top-item-ctr"><span>CTR</span><bdi dir="ltr" inputmode="decimal"
+            data-k="v:topCtr:${medium}" data-sheet-ctr="${ctr}" aria-label="درصد CTR ${label}">${ctr}</bdi></div>
         </figcaption>
       </figure>`;
     }).join('')}
@@ -2904,6 +2905,31 @@ function saveTopBanner(sid,medium,src){
   S.edits = edits;
   return true;
 }
+function commitTopCtr(field,sid){
+  const key = field.dataset.k, automatic = field.dataset.sheetCtr;
+  const previous = S.edits[sid]?.[key] ?? automatic;
+  const text = field.textContent.trim();
+  if(text === previous) return;
+  const number = text.replace(/[٪%]$/, '').trim();
+  const valid = /^(?:[0-9۰-۹٠-٩]+(?:[,٬][0-9۰-۹٠-٩]{3})*(?:[.٫][0-9۰-۹٠-٩]+)?|[.٫][0-9۰-۹٠-٩]+)$/;
+  if(text && !valid.test(number)){
+    field.textContent = previous;
+    toast('CTR را به صورت عدد وارد کن.');
+    return;
+  }
+  const value = text ? formatManualNumbers(number.replace(/^[.٫]/,'0$&') + '٪') : automatic;
+  field.textContent = value;
+  if(text){
+    if(value === previous) return;
+    (S.edits[sid] ||= {})[key] = value;
+  }else{
+    const edits = S.edits[sid];
+    if(edits?.[key] === undefined) return;
+    delete edits[key];
+    if(!Object.keys(edits).length) delete S.edits[sid];
+  }
+  saveEdits();
+}
 async function compressShot(file){
   const url = URL.createObjectURL(file);
   try{
@@ -3278,7 +3304,7 @@ function wireDeck(R){
   deck.addEventListener('input', e => {
     const n = e.target.closest('[data-k]');
     const slide = e.target.closest('.slide');
-    if(!n || !slide) return;
+    if(!n || !slide || n.hasAttribute('data-sheet-ctr')) return;
     const sid = slide.dataset.sid;
     (S.edits[sid] = S.edits[sid] || {})[n.dataset.k] = n.innerHTML;
     if(n.dataset.k === 'client') syncFooterNames(R, deck);
@@ -3287,6 +3313,10 @@ function wireDeck(R){
   });
   deck.addEventListener('focusout', e => {
     const n = e.target.closest('[data-k]');
+    if(n?.hasAttribute('data-sheet-ctr')){
+      commitTopCtr(n,n.closest('.slide').dataset.sid);
+      return;
+    }
     const edit = S.edits[n?.closest('.slide')?.dataset.sid];
     if(!n || edit?.[n.dataset.k] === undefined) return;
     formatEditedText(n);
@@ -3295,6 +3325,11 @@ function wireDeck(R){
     if(n.dataset.k === 'client') syncFooterNames(R, deck);
     saveEdits();
     fitSlideText(n.closest('.slide'));
+  });
+  deck.addEventListener('keydown', e => {
+    if(e.key !== 'Enter' || !e.target.matches('[data-sheet-ctr][contenteditable]') || e.isComposing) return;
+    e.preventDefault();
+    e.target.blur();
   });
   // Pasting keeps the words, not the formatting of wherever they came from.
   // Dragging a whole slide by the handle in its toolbar. While it is held the
@@ -4738,7 +4773,7 @@ function snapshot(slideEl, interactive, print){
   $$('.row-x, .card-grip', clone).forEach(n => n.remove());
   $$('[data-k]', clone).forEach(n => {
     if(!n.textContent.trim() && !n.querySelector('img')) n.classList.add('x-empty');
-    n.removeAttribute('data-ph'); n.removeAttribute('data-k');
+    n.removeAttribute('data-ph'); n.removeAttribute('data-k'); n.removeAttribute('data-sheet-ctr');
   });
   $$('[data-logo]', clone).forEach(n => { n.removeAttribute('title'); n.removeAttribute('data-logo'); });
   clone.style.cssText = slideEl.closest('.s-frame').getAttribute('style') || '';
