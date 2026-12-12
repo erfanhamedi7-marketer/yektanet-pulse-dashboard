@@ -1207,6 +1207,12 @@ function extraCols(R){
   return (R._extra = all);
 }
 const defsById = R => Object.fromEntries(metricDefs(R).map(m => [m.id, m]));
+const reportMetricEnabled = id => !Array.isArray(S.cfg.enabledMetrics) || S.cfg.enabledMetrics.includes(id);
+function slideMetricAvailable(s, metric){
+  return metric?.ok && reportMetricEnabled(metric.id) &&
+    !(metric.groupOnly && ['kpis','briefOverview','briefShares'].includes(s.type));
+}
+const slideMetricIds = (s, defs) => (s.metrics || []).filter(id => slideMetricAvailable(s, defs[id]));
 function metricValue(id, t, all){
   if(!id.startsWith('formula:')) return baseMetricValue(id, t, all);
   const f = S.cfg.formulas.find(m => m.id === id);
@@ -1885,7 +1891,7 @@ function renderKpis(R, s, num){
   const f = file && fileSlideData(s);
   const defs = file ? f?.defs || {} : defsById(R);
   const d = file ? {t:f?.totals || {}, pt:null} : dataFor(s);
-  const ms = (file ? f?.ms || [] : s.metrics || []).filter(id => defs[id]?.ok && !defs[id].groupOnly);
+  const ms = file ? f?.ms || [] : slideMetricIds(s, defs);
   const tiles = ms.map(id => {
     const def = defs[id];
     const v = metricValue(id, d.t, d.t), pv = d.pt ? metricValue(id, d.pt, d.pt) : null;
@@ -1939,7 +1945,7 @@ function scrollSlideTable(table){
 function slideTableHtml(R, s, print = false){
   if(s.source === 'file') return fileSlideTable(s);
   const defs = defsById(R), d = dataFor(s);
-  const ms = (s.metrics || []).filter(id => defs[id] && defs[id].ok);
+  const ms = slideMetricIds(s, defs);
   const {dim, groups} = groupRows(R, d.rows, s.dim || 'medium');
   if(!d.rows.length) return '<div class="s-empty">توی این بازه دیتایی نیست</div>';
   if(!print) return scrollSlideTable(tableHtml(R,s,d,groups,ms,dim,Infinity));
@@ -2079,8 +2085,11 @@ function renderChartSlide(R, s, num){
       ${slideFoot(R, s, num)}</section>`;
   }
   const d = dataFor(s);
+  const ms = slideMetricIds(s, defsById(R));
   return `<section class="slide">${slideHead(R, s, periodOf(d))}
-    <div class="s-body">${d.rows.length ? `<div class="s-chart"><canvas data-chart="${esc(s.id)}" data-font="chart" aria-label="متن نمودار"></canvas></div>
+    <div class="s-body">${d.rows.length ? `
+      ${ms.length ? `<div class="s-chart"><canvas data-chart="${esc(s.id)}" data-font="chart" aria-label="متن نمودار"></canvas></div>`
+        : '<div class="s-empty">متریکی برای این نمودار انتخاب نشده</div>'}
       ${E('note', '', 'توضیح نمودار (اختیاری)', 'div', 's-note')}` : '<div class="s-empty">توی این بازه دیتایی نیست</div>'}</div>
     ${slideFoot(R, s, num)}</section>`;
 }
@@ -2093,8 +2102,8 @@ function analysisDraft(R, d){
   const w = compareWords(d.days);
   const t = d.t, p = d.pt;
   if(!d.rows.length) return `<ul><li>در ${w.cur} دیتایی ثبت نشده.</li></ul>`;
-  const ok = id => defs[id] && defs[id].ok;
-  const main = mainAction(ok), eff = EFF_OF[main];
+  const ok = id => defs[id]?.ok && reportMetricEnabled(id);
+  const primary = mainAction(ok), main = ok(primary) ? primary : null, eff = EFF_OF[main];
   const mDef = defs[main], eDef = defs[eff];
   const val = (def, v) => v === null || !isFinite(v) ? '—' : def.pct ? faPct(v) : fa(v) + (def.money ? ' تومان' : '');
   const chg = (a, b) => {
@@ -2111,13 +2120,18 @@ function analysisDraft(R, d){
   };
   const out = [];
   if(!p){
-    out.push(`در ${w.cur} مجموعاً <b>${fa(t.cost)} تومان</b> هزینه شد و <b>${fa(metricValue(main, t))}</b> ${esc(mDef.label)} ثبت شد.`);
+    const summary = [];
+    if(ok('cost')) summary.push(`مجموعاً <b>${fa(t.cost)} تومان</b> هزینه شد`);
+    if(main) summary.push(`<b>${fa(metricValue(main, t))}</b> ${esc(mDef.label)} ثبت شد`);
+    if(summary.length) out.push(`در ${w.cur} ${summary.join(' و ')}.`);
     out.push(`برای ${w.prev} دیتایی نیست که با اون مقایسه بشه.`);
     return '<ul>' + out.map(x => `<li>${x}</li>`).join('') + '</ul>';
   }
-  out.push(`در ${w.cur} نسبت به ${w.prev}، ${fromTo('cost', esc(defs.cost.label))}.`);
-  const effPart = metricValue(eff, t) !== null || metricValue(eff, p) !== null ? ` و ${fromTo(eff, esc(eDef.label))}` : '';
-  out.push(`${main === 'clicks' ? '' : 'تعداد '}${fromTo(main, esc(mDef.label))}${effPart}.`);
+  if(ok('cost')) out.push(`در ${w.cur} نسبت به ${w.prev}، ${fromTo('cost', esc(defs.cost.label))}.`);
+  if(main){
+    const effPart = ok(eff) && (metricValue(eff, t) !== null || metricValue(eff, p) !== null) ? ` و ${fromTo(eff, esc(eDef.label))}` : '';
+    out.push(`${main === 'clicks' ? '' : 'تعداد '}${fromTo(main, esc(mDef.label))}${effPart}.`);
+  }
   const plain = (a, b) => {
     if(!b) return a ? 'رشد از صفر' : 'بدون تغییر';
     const pct = (a - b) / Math.abs(b) * 100;
@@ -2134,7 +2148,7 @@ function analysisDraft(R, d){
   // The medium whose main action moved the most, up or down.
   const cur = groupRows(R, d.rows, 'medium').groups, prev = groupRows(R, d.prevRows, 'medium').groups;
   const names = new Set([...cur, ...prev].map(g => g.key));
-  if(names.size > 1){
+  if(main && names.size > 1){
     const find = (list, k) => (list.find(g => g.key === k) || {t:totals([])}).t;
     let best = null;
     names.forEach(k => {
@@ -2187,7 +2201,7 @@ function renderRanking(R, s, num){
   const file = s.source === 'file';
   const d = file ? fileSlideData(s) : dataFor(s);
   const defs = file ? d?.defs || {} : defsById(R);
-  const id = (file ? d?.ms || [] : s.metrics || []).find(id => defs[id]?.ok);
+  const id = (file ? d?.ms || [] : slideMetricIds(s, defs))[0];
   const def = defs[id];
   const groups = file ? d?.groups || [] : groupRows(R, d.rows, 'medium').groups;
   const rows = id ? groups.map(g => ({key:g.key,name:g.name,value:metricValue(id,g.t,d.t)}))
@@ -2218,17 +2232,19 @@ function renderFindings(R, s, num){
   let body = empty;
   if(groups.length){
     const cards = [['sessions','بیشترین سشن'],['cps','کمترین هزینه به ازای سشن'],['impressions','بیشترین نمایش']].map(([key,title],i) => {
+      if(!reportMetricEnabled(key)) return '';
       const byValue = groups.map(g => ({g,v:metricValue(key,g.t,d.t)}))
         .filter(({g,v}) => v != null && (key === 'cps' ? g.t.sessions > 0 && g.t.cost > 0 : v > 0))
         .sort((a,b) => key === 'cps' ? a.v-b.v : b.v-a.v);
       const best = byValue[0];
       const detail = !best ? 'داده‌ای برای این شاخص ثبت نشده است.' : key === 'cps'
         ? best.g.name + ' · هزینه به ازای سشن کل کمپین ' + fa(metricValue('cps',d.t,d.t)) + ' تومان'
-        : best.g.name + ' · سهم از هزینه ' + share(best.g.t.cost,d.t.cost) + ' · سهم از ' + (key === 'sessions' ? 'سشن' : 'نمایش') + ' ' + share(best.v,d.t[key]);
+        : best.g.name + (reportMetricEnabled('cost') ? ' · سهم از هزینه ' + share(best.g.t.cost,d.t.cost) : '') +
+          ' · سهم از ' + (key === 'sessions' ? 'سشن' : 'نمایش') + ' ' + share(best.v,d.t[key]);
       return `<article><i class="tara-icon">${[ICON.chart,ICON.flag,ICON.cal][i]}</i>${E('h'+i,title,'عنوان','h3')}
         ${E('v'+i,best ? fa(best.v) + (key === 'cps' ? ' تومان' : '') : '—','','strong')}${E('b'+i,esc(detail),'تحلیل','p')}</article>`;
     });
-    body = '<div class="tara-findings">' + cards.join('') + '</div>';
+    if(cards.some(Boolean)) body = '<div class="tara-findings">' + cards.join('') + '</div>';
   }
   return `<section class="slide">${slideHead(R,s,periodOf(d))}<div class="s-body">${body}</div>${slideFoot(R, s, num)}</section>`;
 }
@@ -2257,7 +2273,7 @@ function renderBrief(R,s,num){
   const d = file ? {t:f?.totals || {}, pt:null} : dataFor(s);
   const defs = file ? f?.defs || {} : defsById(R);
   const overview = s.type === 'briefOverview';
-  const ids = (file ? f?.ms || [] : s.metrics || []).filter(id => defs[id]?.ok);
+  const ids = file ? f?.ms || [] : slideMetricIds(s, defs);
   const cards = ids.filter(id => !defs[id].groupOnly).map(id => {
     const def = defs[id], value = metricValue(id,d.t,d.t);
     return `<div>${E('l:'+id,esc(def.label),'','span')}${E('v:'+id,esc(fmtMetric(def,value)),'','strong')}${def.money ? fontText('u:'+id,'تومان','em','brief-unit') : ''}${E('d:'+id,deltaHtml(def,value,d.pt && metricValue(id,d.pt,d.pt),d),'','small')}</div>`;
@@ -2283,7 +2299,8 @@ function renderBrief(R,s,num){
     }).join('');
   }else if(s.type === 'briefShares'){
     const groups = groupRows(R,d.rows,s.dim).groups;
-    detail = [s.shareFirst || 'cost',s.shareSecond || 'clicks'].filter(id => defs[id]?.ok).map(id => briefShareChart(groups,id,defs[id])).join('');
+    detail = [s.shareFirst || 'cost',s.shareSecond || 'clicks'].filter(id => slideMetricAvailable(s, defs[id]))
+      .map(id => briefShareChart(groups,id,defs[id])).join('');
   }else detail = slideTableHtml(R,s);
   const kicker = file ? fileSourceLabel(s) : periodOf(d);
   const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span','brief-kicker')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${fontText('kicker',esc(kicker))}</div>
@@ -2489,7 +2506,7 @@ function drawChart(R, s, canvas){
   }else{
     defs = defsById(R);
     const d = dataFor(s);
-    ms = (s.metrics || []).filter(id => defs[id] && defs[id].ok).slice(0, s.chart === 'doughnut' ? 1 : 2);
+    ms = slideMetricIds(s, defs).slice(0, s.chart === 'doughnut' ? 1 : 2);
     const g = groupRows(R, d.rows, s.dim || 'day');
     groups = g.groups; all = d.t;
     if(!g.dim.chrono && groups.length > 10){
@@ -3433,8 +3450,6 @@ function renderSettings(R){
   }
   const cfg = S.cfg, defs = metricDefs(R), d = S.data;
   const available = defs.filter(m => m.ok);
-  const selectedMetrics = new Set(Array.isArray(cfg.enabledMetrics) ? cfg.enabledMetrics : available.map(m => m.id));
-  const slideMetrics = available.filter(m => selectedMetrics.has(m.id));
   const operands = available.filter(m => !m.groupOnly && !m.formula)
     .map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
   const per = cfg.period || {preset:'lastWeek'};
@@ -3476,7 +3491,7 @@ function renderSettings(R){
   };
   const slideOpts = (s, i) => {
     const metBox = m => `<label class="check"><input type="checkbox" data-s="${i}" data-metric="${esc(m.id)}" ${(s.metrics || []).includes(m.id) ? 'checked' : ''}>${esc(m.label)}</label>`;
-    const usable = slideMetrics.filter(m => !(m.groupOnly && ['kpis','briefOverview','briefShares'].includes(s.type)));
+    const usable = available.filter(m => slideMetricAvailable(s, m));
     const standard = usable.filter(m => !m.extra);
     const extras = usable.filter(m => m.extra);
     const deliverySlide = Object.hasOwn(deliveryReports,s.type);
@@ -3557,7 +3572,7 @@ function renderSettings(R){
         ${slideNameBlock(s, i, opts.filter(o => (o.active || ownSet.has(o.key)) && (!only || only.includes(o.part.id))))}
         <div class="camp-list sm">${opts.filter(o => (o.active || ownSet.has(o.key)) && (!only || only.includes(o.part.id))).map(o => campRow(o, ownSet.has(o.key), `data-s="${i}" data-scamp`)).join('')
           || '<div class="camp-row"><span></span><span>توی این بازه کمپینی نیست</span></div>'}</div>` : ''}`;
-    const shareDefs = !fileSrc && s.type === 'briefShares' ? slideMetrics.filter(m => !m.pct && !m.formula &&
+    const shareDefs = !fileSrc && s.type === 'briefShares' ? usable.filter(m => !m.pct && !m.formula &&
       (['cost','impressions','clicks','sessions','actions','installs'].includes(m.id) || m.id.startsWith('x:'))) : [];
     const shareFields = shareDefs.length ? `<div class="row">${['shareFirst','shareSecond'].map((key,j) => {
       const current = s[key] || ['cost','clicks'][j];
@@ -3759,11 +3774,11 @@ function renderSettings(R){
       <div class="set-foot" style="margin-top:10px"><button type="button" class="btn sm" id="sgroupAdd">+ گروه اسلاید تازه</button></div>
     </section>
 
-    <section class="card" id="reportMetrics"><h3>اسم متریک‌ها</h3><p class="hint">تیک هر متریک آن را به فهرست انتخاب در تنظیمات اسلایدها اضافه می‌کند. نام خالی یعنی همان اسم پیش‌فرض.</p>
+    <section class="card" id="reportMetrics"><h3>اسم متریک‌ها</h3><p class="hint">تیک هر متریک آن را در تنظیمات اسلایدها، نمایش گزارش و خروجی‌ها فعال می‌کند. نام خالی یعنی همان اسم پیش‌فرض.</p>
       <div class="row"><button type="button" class="btn sm" id="enableAllMetrics">همه</button><button type="button" class="btn sm" id="disableAllMetrics">هیچ‌کدام</button></div>
       ${[['', available.filter(m => !m.extra && !m.formula)], ['ستون‌های دیگه‌ی شیت', available.filter(m => m.extra)], ['شاخص‌های سفارشی', available.filter(m => m.formula)]].filter(([, list]) => list.length).map(([title, list]) => `
         ${title ? `<div class="field" style="margin:6px 0 8px"><span>${esc(title)}</span></div>` : ''}
-        <div class="ml-grid">${list.map(m => `<div class="field"><label class="check"><input type="checkbox" data-report-metric="${esc(m.id)}" ${selectedMetrics.has(m.id) ? 'checked' : ''}>${esc(m.dflt)}</label>
+        <div class="ml-grid">${list.map(m => `<div class="field"><label class="check"><input type="checkbox" data-report-metric="${esc(m.id)}" ${reportMetricEnabled(m.id) ? 'checked' : ''}>${esc(m.dflt)}</label>
           ${m.formula ? '' : `<input class="inp" data-mlabel="${esc(m.id)}" aria-label="${esc('نام متریک ' + m.dflt)}" value="${esc(cfg.metricLabels?.[m.id] || (m.id === 'actions' ? cfg.actionLabel || '' : ''))}" placeholder="${esc(m.dflt)}">`}</div>`).join('')}</div>`).join('')}
     </section>
 

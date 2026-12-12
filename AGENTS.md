@@ -328,7 +328,7 @@ Appliance City starts with `Publishers - Total` and `Items - Total`. The owner c
 
 ### 6.2 Metrics and dimensions
 
-- The «اسم متریک‌ها» checkboxes set the active template's metric choices for slide settings (`cfg.enabledMetrics`). A missing or null list shows all available metrics. This setting filters report-source pickers without changing saved slide selections, formula operands or uploaded-file columns.
+- The «اسم متریک‌ها» checkboxes set the active template's enabled report-source metrics (`cfg.enabledMetrics`). They filter slide settings, rendering and exports. A missing or null list allows every available metric. Disabled metrics keep their saved slide selections, so enabling them again restores their previous order and formatting. Formula operands and uploaded-file columns have independent settings.
 - Custom metrics in slide settings use two report metrics and one arithmetic operator. Definitions live
   with a display format (number by default, or percent rendering 0.25 as 25%)
   in the active template's `cfg.formulas`. Cards, chart points and table rows (including the total)
