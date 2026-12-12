@@ -266,7 +266,6 @@ function dashboardSettings(api) {
     const chosen=(map,checked=true)=>[...map].filter(([,i])=>i.checked===checked).map(([key])=>key);
     const filters=group('فیلترهای پیش‌فرض'); filters.open=true;
     const preset=labeled(filters,'بازه‌ی زمانی',select(Object.entries(captions),cfg.preset || String(p.defaultRangeDays || 30)));
-    const slots=api.filterSlots(p).map(slot=>[slot.stateKey,slot.unit,slot.universe().map(o=>[o.key,o.label || o.key])]);
     const dateInput=(label,value)=>{
       const input=el('input'); input.type='date'; input.value=value || '';
       return labeled(filters,label,input);
@@ -281,11 +280,54 @@ function dashboardSettings(api) {
     };
     preset.onchange();
     const picks=new Map();
-    for(const [key,label,options] of slots){
+    for(const slot of api.filterSlots(p)){
+      const {stateKey:key,unit:label}=slot;
       const defaults=cfg.filters?.[key] ?? (key==='campaigns' ? (p.defaultCampaigns||[]).map(api.normCampaign) : []);
       const box=el('details'); box.append(el('summary',label+' (بدون انتخاب = همه)')); filters.append(box);
-      const all=el('button','همهٔ کمپین‌ها'); all.type='button'; box.append(all);
-      const inputs=checks(box,options,id=>defaults.includes(id));
+      const controls=el('div'); controls.className='settings-campaign-controls';
+      const search=el('input'); search.type='search'; search.autocomplete='off'; search.dir='auto';
+      search.placeholder='جست‌وجوی '+label+'…';
+      search.setAttribute('aria-label',search.placeholder);
+      search.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.isComposing) e.preventDefault(); });
+      const all=el('button',slot.allLabel); all.type='button'; controls.append(search,all);
+      const caption=el('p','خرج‌کرد در کل بازهٔ داده‌ها'); caption.className='settings-campaign-caption';
+      const list=el('div'); list.className='settings-campaign-list';
+      const empty=el('div'); empty.setAttribute('role','status');
+      box.append(controls,caption,list,empty);
+
+      // Budget filters use allocated budgets in their dashboard menus. Here
+      // both budget lists are ranked by the Cost column of the daily data.
+      const budgetSpend=new Map();
+      if(p.kind==='budget'){
+        for(const row of p.rawBlend || []){
+          const id=slot.key==='main' ? api.normCampaign(row.campaignName) : row.campaign;
+          budgetSpend.set(id,(budgetSpend.get(id) || 0)+row.cost);
+        }
+      }
+      const options=slot.universe().map(o=>({
+        key:o.key,label:o.label || o.key,cost:p.kind==='budget' ? (budgetSpend.get(o.key) || 0) : (o.cost || 0)
+      })).sort((a,b)=>b.cost-a.cost || a.label.localeCompare(b.label));
+      const inputs=checks(list,options.map(o=>[o.key,o.label]),id=>defaults.includes(id));
+      const rows=options.map(({key,label,cost})=>{
+        const row=inputs.get(key).parentElement;
+        row.firstElementChild.dir='auto';
+        const amount=el('span'), number=el('bdi',api.fmtNum(cost));
+        amount.className='settings-campaign-cost';
+        number.dir='ltr'; amount.append(number,' تومان'); row.append(amount);
+        return {row,term:api.searchKey(label+' '+key)};
+      });
+      function applySearch(){
+        const query=api.searchKey(search.value);
+        let found=false;
+        for(const {row,term} of rows){
+          row.hidden=!term.includes(query);
+          if(!row.hidden) found=true;
+        }
+        list.scrollTop=0;
+        empty.textContent=found ? '' : (query ? 'نتیجه‌ای پیدا نشد.' : 'کمپینی برای انتخاب وجود ندارد.');
+      }
+      search.addEventListener('input',applySearch);
+      applySearch();
       all.onclick=()=>inputs.forEach(input=>input.checked=false);
       picks.set(key,inputs);
     }

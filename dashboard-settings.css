@@ -7,6 +7,14 @@
 .settings-dialog label{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.55rem 0}
 .settings-dialog label[hidden]{display:none}
 .settings-dialog select,.settings-dialog input:not([type=checkbox]){font:inherit;max-width:65%;border:1px solid #ccc8bb;padding:.3rem;border-radius:5px;background:white}
+.settings-campaign-controls{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.65rem}
+.settings-dialog .settings-campaign-controls input{box-sizing:border-box;flex:1 1 11rem;min-width:0;max-width:none;padding:.35rem .65rem}
+.settings-dialog .settings-campaign-caption{margin:.65rem 0 .25rem;color:#615d50}
+.settings-campaign-list{max-height:17rem;overflow:auto}
+.settings-campaign-list label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.5rem;margin:0;padding:.4rem .2rem;cursor:pointer}
+.settings-campaign-list label>span:first-child{grid-column:2;grid-row:1;overflow-wrap:anywhere}
+.settings-campaign-list input{grid-column:1;grid-row:1}
+.settings-campaign-cost{color:#615d50;font-size:.85em;white-space:nowrap}
 .settings-dialog select[multiple]{height:7rem;min-width:40%}
 .settings-dialog fieldset{margin:.65rem 0;border:1px solid #dedbce;border-radius:8px}
 .settings-dialog footer{display:flex;flex-wrap:wrap;gap:.5rem;position:sticky;bottom:0;background:#fffdf7;padding:.7rem 0}

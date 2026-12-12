@@ -5565,7 +5565,7 @@ function switchTab(tabId){
 const preferences = dashboardSettings({
   page: 'weekly', filterSlots, projectState, setOwnPreset, applyOwnDateFilter, segSel, sectionRange, applySegFilter,
   campaignFilter, budgetNameFilter, budgetCampaignFilter, toNumber, fmtNum, escapeHtml,
-  updateSection, normCampaign
+  updateSection, normCampaign, searchKey
 });
 async function init(user){
   await loadDashboardPages(PROJECTS,ALL_PROJECTS, ['talasea-app','noghresea-app']);
