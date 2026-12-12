@@ -1443,6 +1443,15 @@ function syncBriefLayout(R, cfg){
       slides.splice(i+1,0,{...slide,id:slide.id+'-table',title:deliveryReports[slide.type].detail,deliveryView:'table'});
     }
   }
+  const chartLayout = brief ? 'publisherCtrAddedBrief' : 'publisherCtrAdded';
+  if(deliveryPart(R) && !cfg[chartLayout]){
+    if(!cfg.slides.some(s => s.deliveryView === 'ctr')){
+      const lastPublisher = cfg.slides.findLastIndex(s => s.type === 'publishers');
+      cfg.slides.splice(lastPublisher < 0 ? cfg.slides.length : lastPublisher+1,0,
+        newSlide(R,'publishers-ctr','delivery-publishers-ctr'));
+    }
+    cfg[chartLayout] = true;
+  }
 }
 function isMessageCampaign(R, row){
   const description = [row.raw, row.campaignLabel, S.cfg.types?.[row.campaign], sheetType(R,row.campaign), S.cfg.mediums?.[row.campaign]].join(' ');
@@ -1461,6 +1470,7 @@ function taraBlackFridayTemplate(R){
 const SLIDE_TYPES = {
   publishers:'آمار کلی پابلیشر', items:'آمار کلی محتوا',
   'publishers-table':'جدول پابلیشر', 'items-table':'جدول محتوا',
+  'publishers-ctr':'رتبه‌بندی پابلیشرهای اختصاصی بر اساس CTR',
   'items-top':'آیتم‌های برتر بر اساس CTR',
   briefOverview:'نمای کلی یک‌صفحه‌ای', briefShares:'شاخص‌ها و سهم مدیوم‌ها', briefTable:'شاخص‌ها و جدول',
   findings:'جمع‌بندی کمپین', gallery:'نمونه تبلیغات اجرا شده',
@@ -1472,8 +1482,9 @@ const deliveryPart = R => R.parts.find(part => part.id === 'appliance-city');
 const deliveryEnabled = (R, kind) => S.cfg.deliveryOptions?.[kind]?.enabled ?? !!deliveryPart(R);
 const addSlideTypes = R => [...ADD_SLIDES,...Object.keys(deliveryReports).filter(kind => deliveryEnabled(R,kind))
   .flatMap(kind => [kind,kind+'-table']),
+  ...(deliveryEnabled(R,'publishers') ? ['publishers-ctr'] : []),
   ...(deliveryEnabled(R,'items') && !S.cfg.slides.some(s => s.deliveryView === 'top') ? ['items-top'] : [])];
-const slideType = s => ({table:s.type+'-table',top:'items-top'}[s.deliveryView] || s.type);
+const slideType = s => ({table:s.type+'-table',top:'items-top',ctr:'publishers-ctr'}[s.deliveryView] || s.type);
 const isMockup = s => ['desktop','mobile','gallery'].includes(s.type);
 const MAX_SAMPLE_COUNT = 12;
 $('#slideCss').append(Array.from({length:MAX_SAMPLE_COUNT}, (_, i) => {
@@ -2438,7 +2449,7 @@ function scopedDeliveryRows(R,s){
   });
 }
 function deliveryTableFilters(R,s){
-  if(s.deliveryView !== 'table' || s.source === 'file') return '';
+  if(!['table','ctr'].includes(s.deliveryView) || s.source === 'file') return '';
   const current = s.deliveryMedium || '';
   const types = [...new Set(scopedDeliveryRows(R,s).map(row => deliveryMedium(R,s.type,row)))];
   if(current && !types.includes(current)) types.push(current);
@@ -2446,7 +2457,7 @@ function deliveryTableFilters(R,s){
   const inherited = S.cfg.deliveryOptions?.publishers?.dedicated;
   const include = s.includeNonDedicated ?? ['all','nonDedicated'].includes(inherited);
   return `<span class="row delivery-table-filters">
-    ${s.type === 'publishers' ? `<label class="check"><input type="checkbox" data-include-non-dedicated ${include ? 'checked' : ''}>نمایش پابلیشرهای غیراختصاصی</label>` : ''}
+    ${s.type === 'publishers' && s.deliveryView === 'table' ? `<label class="check"><input type="checkbox" data-include-non-dedicated ${include ? 'checked' : ''}>نمایش پابلیشرهای غیراختصاصی</label>` : ''}
     <label class="check"><span>نوع کمپین</span><select class="inp" data-delivery-medium>
       <option value="">همهٔ نوع‌ها</option>
       ${types.map(type => `<option value="${esc(type)}" ${type === current ? 'selected' : ''}>${esc(type)}</option>`).join('')}
@@ -2458,13 +2469,16 @@ function changeDeliveryTableFilter(s,input){
   else delete s.deliveryMedium;
   saveCfg();
 }
-function deliveryPages(R,s,first){
+const PUBLISHERS_PER_CHART = 10;
+function deliveryPages(R,s,first,publisherCharts){
   const kind = s.type, spec = deliveryReports[kind], source = R.delivery?.[kind];
   const publisher = kind === 'publishers', table = s.deliveryView === 'table';
   const options = S.cfg.deliveryOptions?.[kind], data = baseSlideData(s);
+  const period = periodOf(data);
+  const kicker = s.deliveryView === 'ctr' && s.deliveryMedium ? period + ' · ' + s.deliveryMedium : period;
   const pages = [];
   function page(body){
-    pages.push(`<section class="slide">${slideHead(R,s,periodOf(data))}
+    pages.push(`<section class="slide">${slideHead(R,s,kicker)}
       <div class="s-body">${body}</div>${slideFoot(R, s, first + pages.length)}</section>`);
   }
   if(!source || source.error){
@@ -2474,7 +2488,17 @@ function deliveryPages(R,s,first){
   let filter = options?.dedicated || 'all';
   if(table && publisher && s.includeNonDedicated !== undefined) filter = s.includeNonDedicated ? 'all' : 'dedicated';
   const mediumFor = row => deliveryMedium(R,kind,row);
-  const rows = scopedDeliveryRows(R,s).filter(row =>
+  const scoped = scopedDeliveryRows(R,s);
+  if(s.deliveryView === 'ctr'){
+    const ranked = rankDedicatedPublishers(scoped.filter(row => !s.deliveryMedium || mediumFor(row) === s.deliveryMedium));
+    if(!ranked.length) page('<div class="s-empty">برای پابلیشرهای اختصاصی در این انتخاب نمایشی ثبت نشده است.</div>');
+    publisherCharts.set(s.id,ranked);
+    for(let i=0; i<ranked.length; i+=PUBLISHERS_PER_CHART){
+      page(`<div class="s-chart"><canvas data-chart="${esc(s.id)}" data-font="chart" data-publisher-offset="${i}" aria-label="رتبه‌بندی پابلیشرهای اختصاصی بر اساس CTR"></canvas></div>`);
+    }
+    return pages;
+  }
+  const rows = scoped.filter(row =>
     (filter === 'all' || row.dedicated === (filter === 'dedicated')) &&
     (!table || !s.deliveryMedium || mediumFor(row) === s.deliveryMedium));
   if(s.deliveryView === 'top'){
@@ -2550,11 +2574,22 @@ function alpha(hex, a){
   if(h.length !== 6) return hex;
   return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`;
 }
-function drawChart(R, s, canvas){
+function drawChart(R, s, canvas, publishers){
   const th = {...themeOf(R), dark:darkSkin()};
   if(th.dark){
     th.accent = mixHex(th.accent,'#ffffff',0.28);
     th.second = mixHex(th.second,'#ffffff',0.42);
+  }
+  const fontSize = savedFontSize(s.id, 'font:chart');
+  if(publishers){
+    const offset = Number(canvas.dataset.publisherOffset);
+    const shown = publishers.slice(offset,offset+PUBLISHERS_PER_CHART);
+    const spec = {type:'hbar',th,fontSize,publisherCtrMax:publishers[0].ctr,
+      labels:shown.map(row => row.name),
+      series:[{label:'CTR',pct:true,values:shown.map(row => row.ctr)}]};
+    canvas.excelChartRows = indices => publishers.map(row => [row.name, ...indices.map(() => row.ctr)]);
+    chartSpecs.set(canvas, spec);
+    return renderChartSpec(canvas, spec);
   }
   let defs, ms, groups, all;
   if(s.source === 'file'){
@@ -2578,7 +2613,7 @@ function drawChart(R, s, canvas){
     }
   }
   if(!ms.length) return null;
-  const spec = {type:s.chart || 'combo', th, fontSize:savedFontSize(s.id, 'font:chart'), labels:groups.map(g => g.name),
+  const spec = {type:s.chart || 'combo', th, fontSize, labels:groups.map(g => g.name),
     series:ms.map(id => ({label:defs[id].label, pct:!!defs[id].pct, formula:!!defs[id].formula,
       file:!!defs[id].file, money:!!defs[id].money, values:groups.map(g => metricValue(id, g.t, all))}))};
   const chart = renderChartSpec(canvas, spec);
@@ -2586,12 +2621,14 @@ function drawChart(R, s, canvas){
   return chart;
 }
 const chartSpecs = new WeakMap();
-function renderChartSpec(canvas, {type, th, labels, series, fontSize}, animate = false){
+function renderChartSpec(canvas, {type, th, labels, series, fontSize, publisherCtrMax}, animate = false){
   const colors = [th.accent, th.second];
   const font = {family:th.dark ? 'TaraReport, ' + FONT : FONT, size:fontSize || 15};
   const textColor = th.dark ? '#d4cbdc' : '#6B6E7C';
   const tooltip = {rtl:true, titleFont:font, bodyFont:font};
-  const tick = def => v => def.formula ? fmtMetric(def,v) : def.pct ? faPct(v) : faCompact(v);
+  const publisherChart = publisherCtrMax !== undefined;
+  const publisherPct = v => fa(v, v < .1 ? 4 : 2) + '٪';
+  const tick = def => v => publisherChart ? publisherPct(v) : def.formula ? fmtMetric(def,v) : def.pct ? faPct(v) : faCompact(v);
   let config;
   if(type === 'doughnut'){
     const def = series[0];
@@ -2626,17 +2663,22 @@ function renderChartSpec(canvas, {type, th, labels, series, fontSize}, animate =
     const valAxis = (def, i) => ({
       position: horizontal ? (i === 0 ? 'bottom' : 'top') : (i === 0 ? 'right' : 'left'),
       beginAtZero:true, grid:{display:i === 0, color:th.dark ? '#ffffff20' : '#F0EBE1'}, border:{display:false},
+      ...(publisherChart && {suggestedMax:publisherCtrMax, reverse:true}),
       ticks:{font, color:textColor, callback:tick(def), maxTicksLimit:6},
       title:{display:true, text:def.label + (def.money ? ' (تومان)' : ''), font:{...font, size:fontSize || 14, weight:'600'}, color:th.dark ? textColor : colors[i]}
     });
     const catAxis = {grid:{display:false}, border:{color:'#E5DFD2'},
-      ticks:{font, color:th.dark ? textColor : '#3E424C', autoSkip:true, maxRotation:0, autoSkipPadding:14,
-             callback(v){ const l = this.getLabelForValue(v); return String(l).length > 22 ? String(l).slice(0, 21) + '…' : l; }}};
+      ticks:{font, color:th.dark ? textColor : '#3E424C', autoSkip:!publisherChart, maxRotation:0, autoSkipPadding:14,
+             callback(v){
+               const name = String(this.getLabelForValue(v)), maxLength = publisherChart ? 36 : 22;
+               const label = name.length > maxLength ? name.slice(0,maxLength-1) + '…' : name;
+               return publisherChart ? `\u2067${label}\u2069  \u2066${publisherPct(series[0].values[v])}\u2069` : label;
+             }}};
     const scales = horizontal ? {y:{...catAxis, position:'right'}, x:valAxis(series[0], 0)} : {x:catAxis, y:valAxis(series[0], 0)};
     if(series[1]) scales[horizontal ? 'x1' : 'y1'] = valAxis(series[1], 1);
     config = {type:'bar', data:{labels, datasets}, options:{indexAxis: horizontal ? 'y' : 'x', scales,
-      plugins:{legend:{position:'top', align:'start', rtl:true, labels:{color:textColor, font:{...font, size:fontSize || 16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
-        tooltip:{...tooltip, callbacks:{label:c => `${c.dataset.label}: ${fmtMetric(series[c.datasetIndex], c.raw)}`}}}}};
+      plugins:{legend:{display:!publisherChart, position:'top', align:'start', rtl:true, labels:{color:textColor, font:{...font, size:fontSize || 16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
+        tooltip:{...tooltip, callbacks:{label:c => `${c.dataset.label}: ${publisherChart ? publisherPct(c.raw) : fmtMetric(series[c.datasetIndex], c.raw)}`}}}}};
   }
   // Sized from the slide's own 1280×720 layout: a responsive chart would
   // measure the scaled-down frame on a phone and draw itself a quarter size.
@@ -3056,8 +3098,9 @@ function renderDeck(R){
   const slides = enabledSlides();
   const hiddenCount = S.cfg.slides.length - slides.length;
   let nextPage = 1;
+  const publisherCharts = new Map();
   const frames = s => {
-    const pages = Object.hasOwn(deliveryReports,s.type) && s.source !== 'file' ? deliveryPages(R,s,nextPage) : [renderSlide(R,s,nextPage)];
+    const pages = Object.hasOwn(deliveryReports,s.type) && s.source !== 'file' ? deliveryPages(R,s,nextPage,publisherCharts) : [renderSlide(R,s,nextPage)];
     nextPage += pages.length;
     return pages.map((html,i) => `<div class="s-frame" data-page="${i+1}" style="${themeVars(R)}">${html}</div>`).join('');
   };
@@ -3117,7 +3160,7 @@ function renderDeck(R){
     applyEdits(slideEl, sid);
     const s = S.cfg.slides.find(x => x.id === sid);
     const cv = $('canvas[data-chart]', slideEl);
-    if(cv){ const c = drawChart(R, s, cv); if(c) S.charts.push(c); }
+    if(cv){ const c = drawChart(R, s, cv, publisherCharts.get(sid)); if(c) S.charts.push(c); }
   });
   syncFooterNames(R, $('#deck'));
   fitFrames();
@@ -3519,6 +3562,7 @@ function newSlide(R, type, id){
   const main = mainAction(ok);
   const base = {id: id || type + '-' + uid(), type, on:true, title:SLIDE_TYPES[type]};
   if(type === 'items-top') return {...base,type:'items',deliveryView:'top'};
+  if(type === 'publishers-ctr') return {...base,type:'publishers',deliveryView:'ctr'};
   const kind = type.replace(/-table$/, '');
   if(Object.hasOwn(deliveryReports,kind)){
     const table = type.endsWith('-table');
