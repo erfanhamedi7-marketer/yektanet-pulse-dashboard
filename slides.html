@@ -419,16 +419,15 @@
   .s-num{font-weight:800;color:var(--ink);font-size:16px;letter-spacing:.04em;}
   .s-empty{height:100%;display:flex;align-items:center;justify-content:center;color:#6B6E7C;font-size:22px;font-weight:600;
     background:#FAF7F0;border-radius:24px;border:1px dashed #E3DACA;}
-  .top-items{display:flex;flex-direction:column;gap:14px;height:100%;}
-  .top-items h3{margin:0;font-size:28px;line-height:1.35;color:inherit;}
-  .top-item-grid{display:grid;grid-template-columns:repeat(var(--item-count),minmax(0,1fr));gap:18px;flex:1;min-height:0;}
-  .top-item{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;margin:0;padding:14px;gap:12px;
+  .top-item-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;height:100%;}
+  .top-item{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;margin:0;padding:14px;gap:12px;
     background:#faf7f0;border:1px solid #efe8da;border-radius:20px;}
+  .top-item h3{margin:0;padding:0 4px;font-size:24px;line-height:1.35;}
   .top-item-visual{display:grid;place-items:center;min-height:0;overflow:hidden;border-radius:12px;background:#fff;color:#6b6e7c;font-size:17px;}
   .top-item-visual img{width:100%;height:100%;min-height:0;object-fit:contain;display:block;}
   .top-item-visual:has(img) span{display:none;}
   .top-item-info{display:grid;gap:6px;align-content:start;min-height:100px;padding:0 4px;}
-  .top-item-text{font-size:21px;font-weight:650;line-height:1.35;overflow-wrap:anywhere;white-space:pre-line;
+  .top-item-text{font-size:21px;font-weight:650;line-height:1.35;overflow-wrap:anywhere;white-space:pre-line;unicode-bidi:plaintext;
     display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
   .top-item-ctr{display:flex;align-items:baseline;gap:10px;color:var(--ink);font-weight:750;}
   .top-item-ctr bdi{font-size:28px;}
@@ -1472,7 +1471,8 @@ const ADD_SLIDES = ['chart', 'table', 'kpis', 'campaigns', 'text', 'findings', '
 const deliveryPart = R => R.parts.find(part => part.id === 'appliance-city');
 const deliveryEnabled = (R, kind) => S.cfg.deliveryOptions?.[kind]?.enabled ?? !!deliveryPart(R);
 const addSlideTypes = R => [...ADD_SLIDES,...Object.keys(deliveryReports).filter(kind => deliveryEnabled(R,kind))
-  .flatMap(kind => kind === 'items' ? [kind,kind+'-table','items-top'] : [kind,kind+'-table'])];
+  .flatMap(kind => [kind,kind+'-table']),
+  ...(deliveryEnabled(R,'items') && !S.cfg.slides.some(s => s.deliveryView === 'top') ? ['items-top'] : [])];
 const slideType = s => ({table:s.type+'-table',top:'items-top'}[s.deliveryView] || s.type);
 const isMockup = s => ['desktop','mobile','gallery'].includes(s.type);
 const MAX_SAMPLE_COUNT = 12;
@@ -1755,7 +1755,7 @@ function isDateKey(s, k){
   return s && (s.type === 'cover' ? k === 'period' || k === 'foot' : k === 'kicker');
 }
 function isTemplateKey(s, k){
-  if(/^(?:screenshot\d*|mock\d+)$/.test(k)) return false;
+  if(/^(?:screenshot\d*|mock\d+)$/.test(k) || k.startsWith('topBanner:')) return false;
   if(isDateKey(s, k)) return false;
   if(/^c:.*:name$/.test(k)) return true;               // a renamed row is text
   return !/^(c:|v:|d:)/.test(k);
@@ -2386,6 +2386,37 @@ function deliveryMedium(R,kind,row){
   return mapped !== 'سایر' || S.cfg.mediums?.[row.campaign] ? mapped :
     S.cfg.deliveryNames?.[kind + ':' + row.medium] || core.campaignTypeGroup(row.medium) || row.medium || mapped;
 }
+const topItemMediums = {inapp:'درون‌اپلیکیشنی', pouya:'پویا', push:'پوش'};
+const topBannerKey = medium => 'topBanner:' + medium;
+function topItemMedium(R,row){
+  const mapped = deliveryMedium(R,'items',row).toLowerCase();
+  if(/اپلیکیشن|\bin[-_ ]?app\b/.test(mapped)) return 'inapp';
+  if(/پویا|\b(?:pouya|dynamic|native)\b/.test(mapped)) return 'pouya';
+  if(/پوش|\bpush\b/.test(mapped)) return 'push';
+  // The creative sheet uses the generic Display type for Pouya campaigns.
+  if(['display','سایر'].includes(mapped) && /(?:^|[-_])pouya(?:[-_]|$)/.test(row.campaign)) return 'pouya';
+  return '';
+}
+function topItemsSlide(R,s,rows){
+  const ranked = new Map(rankDeliveryItems(rows,row => topItemMedium(R,row),1));
+  return `<div class="top-item-grid">
+    ${Object.entries(topItemMediums).map(([medium,label]) => {
+      const item = ranked.get(medium)?.[0];
+      const image = S.edits[s.id]?.[topBannerKey(medium)] || item?.imageUrl;
+      const ctr = item ? fa(100*item.ctr,item.ctr < .001 ? 4 : 2) + '٪' : '—';
+      const text = item ? item.name || 'بدون متن تبلیغ' : 'داده‌ای در این بازه ثبت نشده است';
+      return `<figure class="top-item" data-top-medium="${medium}">
+        <h3>${label}</h3>
+        <div class="top-item-visual"><span>پیش‌نمایش تصویر موجود نیست</span>
+          ${image ? `<img alt="" referrerpolicy="no-referrer" src="${esc(image)}">` : ''}</div>
+        <figcaption class="top-item-info">
+          ${E('topText:'+medium,esc(text),'متن تبلیغ','div','top-item-text')}
+          <div class="top-item-ctr"><span>CTR</span><bdi dir="ltr">${ctr}</bdi></div>
+        </figcaption>
+      </figure>`;
+    }).join('')}
+  </div>`;
+}
 function scopedDeliveryRows(R,s){
   const kind = s.type, data = baseSlideData(s);
   const eff = effectiveOf(s), selection = slideSelection(R,eff), parts = slideParts(R,s);
@@ -2445,24 +2476,12 @@ function deliveryPages(R,s,first){
   const rows = scopedDeliveryRows(R,s).filter(row =>
     (filter === 'all' || row.dedicated === (filter === 'dedicated')) &&
     (!table || !s.deliveryMedium || mediumFor(row) === s.deliveryMedium));
-  const empty = '<div class="s-empty">برای این انتخاب داده‌ای ثبت نشده است.</div>';
-  if(!rows.length){ page(empty); return pages; }
   if(s.deliveryView === 'top'){
-    const ranked = rankDeliveryItems(rows,mediumFor,3);
-    if(!ranked.length) page('<div class="s-empty">آیتمی با نمایش ثبت‌شده در این انتخاب وجود ندارد.</div>');
-    for(const [medium,items] of ranked){
-      page(`<div class="top-items"><h3 dir="auto">${esc(medium)}</h3>
-        <div class="top-item-grid" style="--item-count:${items.length}">
-          ${items.map(item => `<figure class="top-item">
-            <div class="top-item-visual"><span>پیش‌نمایش تصویر موجود نیست</span>
-              ${item.imageUrl ? `<img alt="" referrerpolicy="no-referrer" src="${esc(item.imageUrl)}">` : ''}</div>
-            <figcaption class="top-item-info"><div class="top-item-text" dir="auto">${esc(item.name || 'بدون متن تبلیغ')}</div>
-              <div class="top-item-ctr"><span>CTR</span><bdi dir="ltr">${fa(100*item.ctr,item.ctr < .001 ? 4 : 2)}٪</bdi></div></figcaption>
-          </figure>`).join('')}
-        </div></div>`);
-    }
+    page(topItemsSlide(R,s,rows));
     return pages;
   }
+  const empty = '<div class="s-empty">برای این انتخاب داده‌ای ثبت نشده است.</div>';
+  if(!rows.length){ page(empty); return pages; }
   const result = summarizeDelivery(rows,publisher,mediumFor,
     publisher && s.includeNonDedicated === undefined && options?.dedicated === undefined);
   if(!table){
@@ -2864,6 +2883,27 @@ function cropStyle({x,y,zoom}){
 function mockUpload(s){
   return sampleSlots(s).map(slot => `<button type="button" class="btn sm" data-shot="${esc(s.id)}" data-slot="${slot}">ویرایش ماک‌آپ ${fa(slot)}</button>`).join('');
 }
+function topBannerTools(s){
+  return `<div class="row" role="group" aria-label="بارگذاری بنر آیتم‌های برتر">
+    ${Object.entries(topItemMediums).map(([medium,label]) => `<span class="row">
+      <button type="button" class="btn sm" data-pick-banner>بارگذاری بنر ${label}</button>
+      <input type="file" accept="image/png,image/jpeg,image/webp" data-top-banner="${medium}" hidden>
+      ${S.edits[s.id]?.[topBannerKey(medium)] ? `<button type="button" class="btn sm" data-restore-banner="${medium}" aria-label="برگرداندن بنر ${label} از شیت">بازگردانی تصویر شیت</button>` : ''}
+    </span>`).join('')}
+  </div>`;
+}
+function saveTopBanner(sid,medium,src){
+  const ed = {...S.edits[sid]};
+  if(src) ed[topBannerKey(medium)] = src;
+  else delete ed[topBannerKey(medium)];
+  const edits = {...S.edits};
+  if(Object.keys(ed).length) edits[sid] = ed;
+  else delete edits[sid];
+  if(JSON.stringify(edits).length > 1000000){ toast('فضای تصاویر این بازه پر شده؛ تصویر کوچک‌تری انتخاب کن.'); return false; }
+  if(!store.set(S.editKey,edits)){ toast('ذخیرهٔ بنر ممکن نشد.'); return false; }
+  S.edits = edits;
+  return true;
+}
 async function compressShot(file){
   const url = URL.createObjectURL(file);
   try{
@@ -3011,6 +3051,7 @@ function renderDeck(R){
           <button type="button" class="btn sm icon" data-act="present" title="ارائه از این اسلاید" aria-label="ارائه">${ICON.play}</button>
         </span>
       </div>
+      ${editing && s.deliveryView === 'top' ? topBannerTools(s) : ''}
       ${frames(s)}
     </div>`).join('')}
     <div class="add-slide"><span>افزودن اسلاید${hiddenCount ? ` — ${fa(hiddenCount)} اسلاید پنهان تو تنظیمات` : ''}</span>
@@ -3208,8 +3249,24 @@ function wireDeck(R){
   const deck = $('#deck');
   wireFontTools(deck);
   if(ro){ ro.disconnect(); ro.observe(deck); }
-  deck.addEventListener('change', e => {
+  deck.addEventListener('change', async e => {
     const input = e.target;
+    if(input.matches('[data-top-banner]')){
+      const file = input.files[0];
+      if(!file) return;
+      const sid = input.closest('.slide-item').dataset.sid;
+      const medium = input.dataset.topBanner;
+      const editKey = S.editKey, cfg = S.cfg;
+      const button = $('[data-pick-banner]',input.parentElement);
+      button.disabled = true;
+      try{
+        const src = await compressShot(file);
+        if(S.cfg === cfg && S.editKey === editKey && S.cfg.slides.some(s => s.id === sid) &&
+           saveTopBanner(sid,medium,src) && $('#deck')) renderDeck(R);
+      }catch{ toast('تصویر خوانده نشد. فایل دیگری انتخاب کن.'); }
+      finally{ button.disabled = false; input.value = ''; }
+      return;
+    }
     if(!input.matches('[data-include-non-dedicated],[data-delivery-medium]')) return;
     const sid = input.closest('.slide-item').dataset.sid;
     const slide = S.cfg.slides.find(s => s.id === sid);
@@ -3331,6 +3388,14 @@ function wireDeck(R){
     document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain'));
   });
   deck.addEventListener('click', e => {
+    const pickBanner = e.target.closest('[data-pick-banner]');
+    if(pickBanner){ $('[data-top-banner]',pickBanner.parentElement).click(); return; }
+    const restoreBanner = e.target.closest('[data-restore-banner]');
+    if(restoreBanner){
+      const sid = restoreBanner.closest('.slide-item').dataset.sid;
+      if(saveTopBanner(sid,restoreBanner.dataset.restoreBanner,'')) renderDeck(R);
+      return;
+    }
     const hide = e.target.closest('[data-hide]');
     if(hide){
       const sid = hide.closest('.slide').dataset.sid;
