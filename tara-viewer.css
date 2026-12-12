@@ -9,7 +9,7 @@
   .story-content .s-head,.story-content .s-body,.story-content .slide-annotation{position:relative;inset:auto;width:auto;height:auto}
   .story-content .s-head{align-items:center;margin-bottom:24px;padding-bottom:18px;border:0}
   .story-content .s-head:after{content:'';position:absolute;inset:auto 0 0;height:1px;background:linear-gradient(to left,var(--bright) 0 64px,var(--line) 64px)}
-  .story-content .s-titles h2{font-size:clamp(29px,3.7vw,60px);line-height:1.23;letter-spacing:-.035em}
+  .story-content .s-titles h2{line-height:1.23;letter-spacing:-.035em}
   .story-content .s-titles h2+div{margin-top:7px;font-size:16px;color:#cecbd3}
   .story-content .s-foot{display:none}
   .story-content .slide-annotation{margin-top:20px;min-height:44px}
@@ -81,7 +81,6 @@
   .slide-cover .story-content,.slide-cover .slide-surface{grid-template-columns:1fr;text-align:center;gap:48px;min-height:0}
   .story-content .cv-logo{grid-area:auto;width:145px;padding:16px}
   .story-content .cv-text{grid-area:auto;align-items:center}
-  .story-content .s-titles h2{font-size:28px}
   .story-content .s-titles h2+div,.story-content .cv-period{font-size:13px}
   .story-content .s-head .s-logo-btn{width:37px;height:37px}
   .story-content .ct-grid,.story-content .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}

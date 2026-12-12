@@ -406,7 +406,7 @@
   .s-head{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:28px;height:96px;}
   .s-titles{display:flex;gap:18px;align-items:stretch;min-width:0;}
   .s-bar{width:8px;border-radius:8px;background:var(--grad);flex-shrink:0;}
-  .s-titles h2{margin:0;font-size:34px;font-weight:800;line-height:1.3;letter-spacing:-.01em;color:#15171C;}
+  .s-titles h2{margin:0;font-size:36px;font-weight:800;line-height:1.3;letter-spacing:-.01em;color:#15171C;}
   .s-kicker{font-size:17px;color:#6B6E7C;font-weight:500;margin-top:2px;}
   .s-logo-btn{flex-shrink:0;height:60px;display:flex;align-items:center;}
   .s-logo{height:60px;max-width:190px;object-fit:contain;}
@@ -591,7 +591,7 @@
   .tara .s-head .s-logo{width:100%;height:100%;object-fit:contain}
   .tara .sec-logo{padding:7px;background:white;border-radius:12px}
   .tara .sec-logo .s-logo,.tara .sec-logo .s-initial{height:100%;max-width:180px}
-  .tara .s-titles h2{color:#faf7ff;font-size:46px}
+  .tara .s-titles h2{color:#faf7ff}
   .tara .s-head [data-k=kicker],.tara .s-head .s-kicker,.tara .s-head .s-titles,.tara .s-foot{color:#c7bdd9}
   .tara .s-foot{background:var(--base);border-color:var(--line)}
   .tara .s-num{color:var(--bright)}
@@ -628,7 +628,7 @@
   .tara-split:has(.ranking-scroll){grid-template-rows:minmax(0,1fr);}
   .ranking-scroll{min-height:0;max-height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--line) transparent;}
   .medium-ranking .tara-ranking>div > :first-child{min-width:0;overflow-wrap:anywhere;}
-  .publisher-ranking .tara-ranking>div{position:relative;}
+  .publisher-ranking .tara-ranking>div{position:relative;grid-template-columns:1.2fr 1.65fr .55fr;}
   .publisher-ranking .publisher-rank-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .publisher-ranking .tara-feature b{overflow-wrap:anywhere;}
   .publisher-ranking .row-x{right:2px;left:auto;}
@@ -2245,7 +2245,7 @@ function rankingLayout(card,rows,kind){
   const label = kind === 'publisher-ranking' ? 'رتبه‌بندی پابلیشرها' : 'رتبه‌بندی مدیوم‌ها';
   return `<div class="tara-split ${kind}"><aside class="tara-feature">${card}</aside>
     <div class="tara-ranking ranking-scroll" tabindex="0" role="region" aria-label="${label}">${rows.map(row => `<div>${row.name}<i><em style="width:${row.width}%"></em></i>
-      ${row.rate}${row.value}${row.action || ''}</div>`).join('')}</div></div>`;
+      ${row.rate}${row.value || ''}${row.action || ''}</div>`).join('')}</div></div>`;
 }
 function mediumRankingBody(R,s,maxRows = Infinity){
   const file = s.source === 'file';
@@ -2508,15 +2508,13 @@ function publisherRankingBody(rows){
   const lead = rows[0];
   const card = `${fontText('ranking-label','CTR · بیشترین مقدار')}
     ${fontText('ranking-lead-value',publisherCtr(lead.ctr),'strong')}
-    ${E(publisherNameKey(lead),esc(lead.name),'نام پابلیشر','b')}
-    ${fontText('ranking-lead-total',faCompact(lead.clicks) + ' کلیک','small')}`;
+    ${E(publisherNameKey(lead),esc(lead.name),'نام پابلیشر','b')}`;
   return rankingLayout(card,rows.map(row => {
     const key = publisherRowKey(row);
     return {
       name:E(publisherNameKey(row),esc(row.name),'نام پابلیشر','span','publisher-rank-name'),
       width:lead.ctr > 0 ? 100*row.ctr/lead.ctr : 0,
       rate:fontText('ranking-rate:' + key,publisherCtr(row.ctr),'b'),
-      value:fontText('ranking-clicks:' + key,faCompact(row.clicks),'small'),
       action:`<button type="button" class="row-x" data-hide="${esc(key)}" aria-label="حذف ردیف">×</button>`
     };
   }), 'publisher-ranking');
@@ -2524,10 +2522,10 @@ function publisherRankingBody(rows){
 function publisherRankingExcel(R,s){
   const rows = visiblePublisherRanks(R,s);
   const tally = totals(rows);
-  const metrics = row => `<td>${fa(row.impressions)}</td><td>${fa(row.clicks)}</td>
+  const metrics = row => `<td>${fa(row.impressions)}</td>
     <td>${row.impressions ? publisherCtr(100*row.clicks/row.impressions) : '—'}</td>`;
   const template = document.createElement('template');
-  template.innerHTML = `<table><thead><tr><th>نام پابلیشر</th><th>نمایش</th><th>کلیک</th><th>CTR</th></tr></thead>
+  template.innerHTML = `<table><thead><tr><th>نام پابلیشر</th><th>نمایش</th><th>CTR</th></tr></thead>
     <tbody>${rows.map(row => `<tr><td>${E(publisherNameKey(row),esc(row.name),'','span')}</td>${metrics(row)}</tr>`).join('')}
     <tr><td>مجموع</td>${metrics(tally)}</tr></tbody></table>`;
   applyEdits(template.content,s.id);
@@ -5252,7 +5250,6 @@ html,body{margin:0;background:#F2EDE1;}
   .brief-viewer .brief-client-logo img{width:100%;height:50px}
   .brief-viewer .brief-logo-box.yektanet img{width:min(100%,80px);height:27px}
   .brief-viewer .brief-hero h1{font-size:28px}
-  .brief-viewer .brief-sheet .s-titles h2{font-size:22px}
   .brief-viewer .brief-pair{grid-template-columns:1fr}
   .brief-viewer .brief-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .brief-viewer .brief-kpis strong{font-size:20px}
