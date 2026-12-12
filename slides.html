@@ -625,18 +625,15 @@
   .tara-ranking>div{display:grid;grid-template-columns:1.2fr 1.5fr .42fr .65fr;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:16px}
   .tara-ranking i{background:var(--panel);border-radius:8px;overflow:hidden}
   .tara-ranking em{display:block;height:10px;background:linear-gradient(90deg,var(--bright),var(--alt));border-radius:8px}
-  .medium-ranking{grid-template-rows:minmax(0,1fr);}
+  .tara-split:has(.ranking-scroll){grid-template-rows:minmax(0,1fr);}
   .ranking-scroll{min-height:0;max-height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--line) transparent;}
   .medium-ranking .tara-ranking>div > :first-child{min-width:0;overflow-wrap:anywhere;}
   .publisher-ranking .tara-ranking>div{position:relative;}
   .publisher-ranking .publisher-rank-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .publisher-ranking .tara-feature b{overflow-wrap:anywhere;}
-  .publisher-ranking .row-x{right:-26px;left:auto;}
+  .publisher-ranking .row-x{right:2px;left:auto;}
   body.editing .publisher-ranking .row-x{display:block;}
-  @media(max-width:640px){
-    body.editing .publisher-ranking .publisher-rank-name{padding-inline-start:28px;}
-    .publisher-ranking .row-x{right:2px;}
-  }
+  body.editing .publisher-ranking .publisher-rank-name{padding-inline-start:28px;}
   .tara-findings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center;height:100%;gap:12px}
   .tara-findings article{padding:26px}
   .tara-findings strong{font-size:39px}
@@ -2244,11 +2241,10 @@ function renderSectionSlide(R, s, num){
     <div class="sec-wrap"><span class="sec-bar"></span>${E('title', esc(s.title), 'عنوان بخش', 'h2', 'sec-title')}</div>
     ${slideFoot(R, s, num)}</section>`;
 }
-const RANKING_PAGE_SIZE = 12;
-function rankingLayout(card,rows,extraClass = ''){
-  const scroll = extraClass === 'medium-ranking';
-  return `<div class="tara-split${extraClass ? ' ' + extraClass : ''}"><aside class="tara-feature">${card}</aside>
-    <div class="tara-ranking${scroll ? ' ranking-scroll" tabindex="0" role="region" aria-label="رتبه‌بندی مدیوم‌ها' : ''}">${rows.map(row => `<div>${row.name}<i><em style="width:${row.width}%"></em></i>
+function rankingLayout(card,rows,kind){
+  const label = kind === 'publisher-ranking' ? 'رتبه‌بندی پابلیشرها' : 'رتبه‌بندی مدیوم‌ها';
+  return `<div class="tara-split ${kind}"><aside class="tara-feature">${card}</aside>
+    <div class="tara-ranking ranking-scroll" tabindex="0" role="region" aria-label="${label}">${rows.map(row => `<div>${row.name}<i><em style="width:${row.width}%"></em></i>
       ${row.rate}${row.value}${row.action || ''}</div>`).join('')}</div></div>`;
 }
 function mediumRankingBody(R,s,maxRows = Infinity){
@@ -2508,7 +2504,8 @@ function visiblePublisherRanks(R,s){
     return !(S.edits[s.id]?.[key] ?? S.cfg.tpl?.[s.id]?.[key]);
   });
 }
-function publisherRankingPage(lead,rows){
+function publisherRankingBody(rows){
+  const lead = rows[0];
   const card = `${fontText('ranking-label','CTR · بیشترین مقدار')}
     ${fontText('ranking-lead-value',publisherCtr(lead.ctr),'strong')}
     ${E(publisherNameKey(lead),esc(lead.name),'نام پابلیشر','b')}
@@ -2553,10 +2550,8 @@ function deliveryPages(R,s,first){
   }
   if(s.deliveryView === 'ctr'){
     const ranks = visiblePublisherRanks(R,s);
-    if(!ranks.length) page('<div class="s-empty">پابلیشر اختصاصی برای نمایش در این انتخاب وجود ندارد.</div>');
-    for(let i=0; i<ranks.length; i+=RANKING_PAGE_SIZE){
-      page(publisherRankingPage(ranks[0],ranks.slice(i,i+RANKING_PAGE_SIZE)));
-    }
+    page(ranks.length ? publisherRankingBody(ranks) :
+      '<div class="s-empty">پابلیشر اختصاصی برای نمایش در این انتخاب وجود ندارد.</div>');
     return pages;
   }
   let filter = options?.dedicated || 'all';
@@ -3575,12 +3570,13 @@ function wireDeck(R){
       if(publisherRanking){
         const frame = hide.closest('.s-frame');
         const top = frame.getBoundingClientRect().top;
-        const index = Number(frame.dataset.page) - 1;
+        const scroll = $('.ranking-scroll',publisherRanking).scrollTop;
         renderDeck(R);
         const item = $$('.slide-item').find(el => el.dataset.sid === sid);
-        const frames = $$('.s-frame',item);
-        const next = frames[Math.min(index,frames.length-1)];
-        if(next) window.scrollBy(0,next.getBoundingClientRect().top-top);
+        const next = $('.s-frame',item);
+        const list = $('.ranking-scroll',next);
+        if(list) list.scrollTop = scroll;
+        window.scrollBy(0,next.getBoundingClientRect().top-top);
       }else hide.closest('[data-row]').remove();
       return;
     }
@@ -4872,20 +4868,33 @@ function wireSettings(R){
 }
 
 // ---------- Snapshots: presentation and exports ----------
+function rankingPrintPageSizes(list){
+  const rows = Array.from(list.children);
+  if(list.scrollHeight <= list.clientHeight) return [rows.length];
+  const height = list.getBoundingClientRect().height;
+  const pages = [];
+  let start = 0, bottom = rows[0].getBoundingClientRect().top + height;
+  for(let i=1; i<rows.length; i++){
+    const rect = rows[i].getBoundingClientRect();
+    if(rect.bottom <= bottom + .5) continue;
+    pages.push(i-start);
+    start = i;
+    bottom = rect.top + height;
+  }
+  pages.push(rows.length-start);
+  return pages;
+}
 function compactRankingForPrint(slideEl,clone){
   const live = $('.ranking-scroll',slideEl);
   if(!live) return;
-  if(live.scrollHeight > live.clientHeight){
-    const rows = Array.from(live.children);
-    const bottom = rows[0].getBoundingClientRect().top + live.getBoundingClientRect().height;
-    const firstOverflow = rows.findIndex(row => row.getBoundingClientRect().bottom > bottom + .5);
-    if(firstOverflow !== -1){
-      const sid = slideEl.dataset.sid, slide = S.cfg.slides.find(s => s.id === sid);
-      const compact = document.createElement('template');
-      compact.innerHTML = mediumRankingBody(S.report,slide,Math.max(1,firstOverflow));
-      applyEdits(compact.content,sid);
-      $('.medium-ranking',clone).replaceWith(compact.content);
-    }
+  const pageSizes = rankingPrintPageSizes(live);
+  if(live.closest('.publisher-ranking')) clone.publisherPrintPages = pageSizes;
+  else if(pageSizes.length > 1){
+    const sid = slideEl.dataset.sid, slide = S.cfg.slides.find(s => s.id === sid);
+    const compact = document.createElement('template');
+    compact.innerHTML = mediumRankingBody(S.report,slide,pageSizes[0]);
+    applyEdits(compact.content,sid);
+    $('.medium-ranking',clone).replaceWith(compact.content);
   }
   const list = $('.ranking-scroll',clone);
   list.classList.remove('ranking-scroll');
@@ -5060,6 +5069,20 @@ async function exportPdf(){
   }
   slides.forEach(sl => {
     flattenGallery(sl);
+    if(sl.publisherPrintPages?.length > 1){
+      const list = $('.publisher-ranking .tara-ranking',sl);
+      const rows = Array.from(list.children);
+      list.replaceChildren();
+      let offset = 0;
+      sl.publisherPrintPages.forEach((size,i) => {
+        const copy = sl.cloneNode(true);
+        if(i) copy.dataset.sid += '-page-' + (i+1);
+        $('.tara-ranking',copy).append(...rows.slice(offset,offset+size));
+        appendPage(copy);
+        offset += size;
+      });
+      return;
+    }
     const list = sl.querySelector('.publisher-list,.slide-table-scroll:has(.file-table)');
     if(!list){ appendPage(sl); return; }
     const table = list.querySelector('table');
@@ -5247,9 +5270,9 @@ ${taraViewerCss}
 .publisher-preview .slide{position:relative;width:auto;height:auto;min-height:0;padding:16px;transform:none!important}
 .publisher-preview :is(.slide-surface,.s-head,.s-body,.s-foot,.slide-annotation){position:relative;inset:auto;width:auto;height:auto}
 .publisher-preview :is(.publisher-list,.slide-table-scroll){height:auto;max-height:min(65vh,470px);margin:14px 0}
-.publisher-preview .medium-ranking{height:auto;grid-template-rows:auto;}
+.publisher-preview .tara-split:has(.ranking-scroll){height:auto;grid-template-rows:auto;}
 .publisher-preview .ranking-scroll{max-height:min(65vh,470px);}
-@media screen and (max-width:760px){.publisher-preview .medium-ranking{grid-template-columns:1fr;gap:12px;}}
+@media screen and (max-width:760px){.publisher-preview .tara-split:has(.ranking-scroll){grid-template-columns:1fr;gap:12px;}}
 .publisher-preview .s-table{min-width:540px}
 .publisher-preview .s-logo-btn img{width:auto;height:44px}
 .brief-viewer :is(.publisher-list,.slide-table-scroll){max-height:65vh}
