@@ -1024,7 +1024,7 @@ function loadCore(){
 
 let core = null;
 let PROJ = [];
-const S = {report:null, cfg:null, edits:{}, editKey:null, data:null, cache:{}, charts:[], focusSlide:null};
+const S = {report:null, cfg:null, edits:{}, editKey:null, data:null, cache:{}, charts:[], focusSlide:null, returnSlide:null};
 
 // ---------- Reports: one dashboard section, or several merged ----------
 // A report reads one or more dashboard sections ("parts"). A merged report
@@ -2819,8 +2819,37 @@ function renderMergeForm(R){
   setStatus('live', 'آماده');
 }
 
+function rememberReportSlide(){
+  if(S.focusSlide){
+    S.returnSlide = {id:S.focusSlide,page:1};
+    return;
+  }
+  const frames = $$('#deck .s-frame');
+  const headerBottom = Math.max(0,$('.deck-bar').getBoundingClientRect().bottom);
+  const middle = (headerBottom + window.innerHeight) / 2;
+  const frame = frames.find(node => node.getBoundingClientRect().bottom > middle) || frames.at(-1);
+  S.returnSlide = frame ? {id:frame.closest('.slide-item').dataset.sid,page:Number(frame.dataset.page)} : null;
+}
+function restoreReportSlide(from){
+  const deck = $('#deck');
+  // The fragment navigation can restore browser scroll after replacing the view.
+  requestAnimationFrame(() => {
+    if(!deck?.isConnected || S.returnSlide !== from) return;
+    const item = $$('.slide-item',deck).find(node => node.dataset.sid === from?.id);
+    if(!item){ window.scrollTo(0,0); return; }
+    const frames = $$('.s-frame',item);
+    const target = from.page <= 1 ? item : frames[Math.min(from.page,frames.length)-1] || item;
+    const bar = $('.deck-bar');
+    const inset = getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight + 12 : 12;
+    window.scrollBy(0,target.getBoundingClientRect().top-inset);
+  });
+}
 async function openReport(R, view){
-  if(!S.report || S.report.id !== R.id){
+  const sameReport = S.report?.id === R.id;
+  const returning = view === 'deck' && sameReport && $('.set-grid');
+  if(view === 'settings' && sameReport && $('#deck')) rememberReportSlide();
+  if(!sameReport){
+    S.returnSlide = null;
     S.report = R; S.data = null; S.cache = {};
     document.body.style.setProperty('--page-accent', themeOf(R).accent);
     const sources = PROJ.filter(p => R.parts.some(part => part.campaignTypeSource === p.id));
@@ -2855,7 +2884,11 @@ async function openReport(R, view){
   loadEdits();
   if(remote.state === 'off') syncStatus('off');
   else if(!remote.pending.size) setStatus('live', 'همگام‌سازی شد — ' + new Date().toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'}));
-  view === 'settings' ? renderSettings(R) : renderDeck(R);
+  if(view === 'settings') renderSettings(R);
+  else{
+    renderDeck(R);
+    if(returning) restoreReportSlide(S.returnSlide);
+  }
 }
 function switchTemplate(R, id, view){
   local.set(tplActiveKey(R), id);
@@ -4071,6 +4104,14 @@ function renderSettings(R){
 function wireSettings(R){
   // The grid is rebuilt on every render, so its listeners never pile up.
   const cfg = S.cfg, view = $('.set-grid');
+  const rememberSetting = event => {
+    const slide = event.target.closest('.slide-set');
+    if(!slide) return;
+    const id = slide.id.slice(4);
+    if(S.returnSlide?.id !== id) S.returnSlide = {id,page:1};
+  };
+  view.addEventListener('click',rememberSetting);
+  view.addEventListener('focusin',rememberSetting);
   const rerender = extraOpen => {
     const open = $$('.slide-set[open]').map(x => x.id).concat(extraOpen || []);
     const y = window.scrollY;

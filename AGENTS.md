@@ -294,6 +294,8 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
 
 ## 6. `slides.html` (weekly slide deck)
 
+Returning from settings restores the slide that opened settings, or the last slide worked on in settings. When entering through the report toolbar, the current page of a multi-page slide is remembered. If the target is no longer visible, the deck opens at the top.
+
 Numbers typed or pasted into slide content are formatted with Persian digits and thousands separators when the editor loses focus. Annotations and screenshot captions are formatted on save. Saved manual edits are formatted on display, including exports. Dates, times and Latin campaign identifiers keep their original spelling.
 
 Publisher and creative reports have separate editable summary and table slides. Each template controls whether each report is enabled and filters by dedicated status. Campaign type follows the report's campaign mapping. Table rows can be hidden and the tables scroll in the deck and HTML. PDF paginates the tables.
