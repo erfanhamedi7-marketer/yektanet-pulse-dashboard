@@ -4,6 +4,7 @@
   .tara-viewer{background:var(--base);color:#fafafa;font:16px/1.7 TaraReport,Tahoma,sans-serif}
   .tara-viewer .x-deck,.tara-viewer .x-frame{width:100%;max-width:none;height:100dvh;padding:0;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--base)}
   .tara-viewer .slide.tara{position:relative;inset:auto;display:flex;width:100%;height:100%;overflow:auto;overscroll-behavior:contain;transform:none!important;padding:44px 7vw 96px}
+  .tara-viewer .slide.tara.slide-section{overflow:hidden;overflow:clip}
   .story-content{width:min(1170px,100%);min-width:0;margin:auto}
   .story-content .slide-surface{position:static;height:auto;padding:0;overflow:visible}
   .story-content .s-head,.story-content .s-body,.story-content .slide-annotation{position:relative;inset:auto;width:auto;height:auto}
