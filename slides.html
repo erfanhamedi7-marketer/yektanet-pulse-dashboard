@@ -184,6 +184,13 @@
   body.editing .slide [data-k]:hover{outline-color:rgba(37,99,235,.45);}
   body.editing .slide [data-k]:focus{outline:2px solid var(--accent-ink);background:rgba(255,255,255,.6);}
   body.editing .slide [data-k]:empty::before{content:attr(data-ph);color:#A3A6B1;font-weight:400;}
+  body.editing .slide [data-font]{cursor:pointer;}
+  body.editing .slide [data-font]:hover,.slide [data-font-active]{outline:2px solid var(--accent-ink);outline-offset:2px;}
+  .font-tools{position:fixed;z-index:25;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 16px);
+    padding:6px;background:var(--surface,#fff);border:1px solid var(--border,#ddd);border-radius:10px;box-shadow:0 6px 20px #0002;}
+  .font-tools[hidden]{display:none;}
+  .font-tools label{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;}
+  .font-tools .inp{width:3.6em;padding:4px;text-align:center;}
   body.editing .slide .s-logo-btn{cursor:pointer;}
   body.editing .slide .s-logo-btn:hover{outline:1.5px dashed rgba(37,99,235,.5);outline-offset:4px;border-radius:12px;}
   .row-x{
@@ -353,6 +360,7 @@
   .brief-kpis>div{background:#f7f7f7;border:1px solid #dedede;border-radius:12px;padding:12px 18px;font-size:15px}
   .brief-kpis strong{display:block;font-size:30px}
   .brief-kpis small{display:block}
+  .brief-unit{font-style:normal}
   .brief-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
   .brief-scope,.brief-chart{padding:16px 20px;border:1px solid #dedede;border-radius:12px}
   .brief-scope h3{border-bottom:3px solid var(--brief-accent);padding-bottom:6px}
@@ -463,6 +471,9 @@
   .kpi-d.up-good,.kpi-d.down-good{background:rgba(14,122,79,.11);color:#0E7A4F;}
   .kpi-d.up-bad,.kpi-d.down-bad{background:rgba(198,32,38,.10);color:#C62026;}
   .kpi-d small{font-weight:500;font-size:13px;opacity:.85;}
+  [style*="font-size"] > .kpi-d:only-child,
+  [style*="font-size"] > .kpi-d:only-child small,
+  [style*="font-size"] > .pill:only-child{font-size:inherit;}
   .dense .kpi-v{font-size:36px;}
   .dense .kpi-t{padding:22px 24px 20px;}
   .kpi-d{white-space:nowrap;}
@@ -1752,7 +1763,21 @@ function applyEdits(el, sid){
   });
   $$('[data-row]', el).forEach(r => { if(ed['hide:' + r.dataset.row]) r.remove(); });
   if(document.body.classList.contains('editing')) $$('[data-k]', el).forEach(n => n.setAttribute('contenteditable', 'true'));
+  $$('.s-empty', el).forEach(n => { n.dataset.font = 'empty'; });
+  $$('[data-k], [data-font]', el).forEach(n => {
+    const size = savedFontSize(sid, fontSizeKey(n));
+    if(size && !n.matches('canvas,.slide-annotation')) n.style.setProperty('font-size', size + 'px', 'important');
+    if(n.hasAttribute('data-font') && document.body.classList.contains('editing') &&
+       !n.closest('label') && (n.textContent.trim() || n.matches('canvas'))) n.tabIndex = 0;
+  });
 }
+const fontSizeKey = el => el.dataset.font === 'annotation' ? 'annotationSize' : 'font:' + (el.dataset.font || el.dataset.k);
+function savedFontSize(sid, key){
+  const size = S.edits[sid]?.[key] ?? S.cfg.tpl?.[sid]?.[key];
+  return Number.isInteger(size) && size > 0 ? size : 0;
+}
+const fontText = (key, html, tag = 'span', cls = '') =>
+  `<${tag}${cls ? ` class="${cls}"` : ''} data-font="${esc(key)}">${html}</${tag}>`;
 // Ids for new slides, groups and merged reports: time plus a random part, so
 // two made in the same millisecond (a group copy) never collide.
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1768,14 +1793,14 @@ function slideHead(R, s, kicker){
   return `<header class="s-head">
     <div class="s-titles"><span class="s-bar"></span><div>
       ${E('title', esc(s.title), 'عنوان اسلاید', 'h2')}
-      ${dateOnly ? `<div class="s-kicker">${esc(kicker)}</div>` : E('kicker', esc(kicker), 'زیرعنوان')}
+      ${dateOnly ? fontText('kicker', esc(kicker), 'div', 's-kicker') : E('kicker', esc(kicker), 'زیرعنوان')}
     </div></div>
     <div class="s-logo-btn" data-logo title="برای عوض کردن لوگو کلیک کن">${logoHtml(R)}</div>
   </header>`;
 }
 function slideFoot(R, s, num){
   const groupName = slideGroupOf(s)?.name?.trim();
-  return `<footer class="s-foot"><div><span${groupName ? '' : ' data-cover-name'}>${esc(groupName || R.title)}</span> · ${esc(S.cfg.title)}</div><span class="s-num">${fa(num).padStart(2, '۰')}</span></footer>`;
+  return `<footer class="s-foot"><div><span data-font="footerName"${groupName ? '' : ' data-cover-name'}>${esc(groupName || R.title)}</span> · ${fontText('footerTitle', esc(S.cfg.title))}</div>${fontText('pageNumber', fa(num).padStart(2, '۰'), 'span', 's-num')}</footer>`;
 }
 function syncFooterNames(R, deck){
   const cover = $('.slide-cover [data-k="client"]', deck) || $('.brief-overview [data-k="client"]', deck);
@@ -1838,7 +1863,7 @@ function renderTypesSlide(R, s, num){
   const many = n > 6;
   const tiles = groups.map((g, i) => {
     const key = rk(g.key);
-    return `<div class="ct-t" data-row="${esc(key)}" data-card="${esc(key)}">${GRIP}<span class="ct-n">${fa(i + 1)}</span>
+    return `<div class="ct-t" data-row="${esc(key)}" data-card="${esc(key)}">${GRIP}${fontText('ct-number:' + key, fa(i + 1), 'span', 'ct-n')}
       <div style="min-width:0">${E('ct:' + key, esc(g.name), 'نام', 'div', 'ct-name' + (level === 'campaign' ? ' ltr' : ''))}
       ${E('cd:' + key, '', 'توضیح (اختیاری)', 'div', 'ct-d')}</div>
       <button type="button" class="row-x" data-hide="${esc(key)}" title="حذف از اسلاید">×</button></div>`;
@@ -2020,7 +2045,7 @@ function fileSlideData(s){
   const columns = selectedFileColumns(s, tb).filter(c => FILE_LAYOUT[s.type] === 'chart' || c.numeric);
   const groups = fileUsesLabels(s) ? tb.rows.flatMap((row, i) => {
     const name = lc === -1 ? fa(i + 1) : String(row[lc] ?? '').trim();
-    return name ? [{name, t:Object.fromEntries(columns.map(c => [c.id, parseNum(row[c.index])]))}] : [];
+    return name ? [{key:'file-' + i, name, t:Object.fromEntries(columns.map(c => [c.id, parseNum(row[c.index])]))}] : [];
   }) : [];
   const sums = FILE_LAYOUT[s.type] === 'chart' ? [] : columns.map(c => {
     const values = tb.rows.map(row => parseNum(row[c.index])).filter(Number.isFinite);
@@ -2048,14 +2073,14 @@ function renderChartSlide(R, s, num){
     const f = fileSlideData(s);
     const ok = f && f.groups.length && f.ms.length;
     return `<section class="slide">${slideHead(R, s, fileSourceLabel(s))}
-      <div class="s-body">${ok ? `<div class="s-chart"><canvas data-chart="${esc(s.id)}"></canvas></div>
+      <div class="s-body">${ok ? `<div class="s-chart"><canvas data-chart="${esc(s.id)}" data-font="chart" aria-label="متن نمودار"></canvas></div>
         ${E('note', '', 'توضیح نمودار (اختیاری)', 'div', 's-note')}`
         : fileEmpty(s)}</div>
       ${slideFoot(R, s, num)}</section>`;
   }
   const d = dataFor(s);
   return `<section class="slide">${slideHead(R, s, periodOf(d))}
-    <div class="s-body">${d.rows.length ? `<div class="s-chart"><canvas data-chart="${esc(s.id)}"></canvas></div>
+    <div class="s-body">${d.rows.length ? `<div class="s-chart"><canvas data-chart="${esc(s.id)}" data-font="chart" aria-label="متن نمودار"></canvas></div>
       ${E('note', '', 'توضیح نمودار (اختیاری)', 'div', 's-note')}` : '<div class="s-empty">توی این بازه دیتایی نیست</div>'}</div>
     ${slideFoot(R, s, num)}</section>`;
 }
@@ -2165,7 +2190,7 @@ function renderRanking(R, s, num){
   const id = (file ? d?.ms || [] : s.metrics || []).find(id => defs[id]?.ok);
   const def = defs[id];
   const groups = file ? d?.groups || [] : groupRows(R, d.rows, 'medium').groups;
-  const rows = id ? groups.map(g => ({name:g.name,value:metricValue(id,g.t,d.t)}))
+  const rows = id ? groups.map(g => ({key:g.key,name:g.name,value:metricValue(id,g.t,d.t)}))
     .filter(g => g.value > 0).sort((a,b) => b.value - a.value) : [];
   const lead = rows[0];
   const additive = def && !def.pct && !def.formula && (!def.money || id === 'cost');
@@ -2173,13 +2198,16 @@ function renderRanking(R, s, num){
   const share = v => additive ? faPct(100 * v / sum) : '';
   const shown = rows.slice(0,12);
   if(additive && rows.length > 12){
-    shown[11] = {name:'سایر',value:rows.slice(11).reduce((total,row) => total + row.value,0)};
+    shown[11] = {key:'__rest',name:'سایر',value:rows.slice(11).reduce((total,row) => total + row.value,0)};
   }
   const peak = Math.max(...shown.map(row => row.value));
-  const body = lead ? `<div class="tara-split"><aside class="tara-feature"><span>${esc(def.label)} · بیشترین مقدار</span>
-      <strong>${share(lead.value) || fmtMetric(def,lead.value)}</strong><b>${esc(lead.name)}</b>${additive ? `<small>${faCompact(lead.value)}${def.money ? ' تومان' : ''}</small>` : ''}</aside>
-      <div class="tara-ranking">${shown.map(row => `<div><span>${esc(row.name)}</span><i><em style="width:${100*row.value/peak}%"></em></i>
-      <b>${share(row.value)}</b><small>${additive ? faCompact(row.value) : fmtMetric(def,row.value)}</small></div>`).join('')}</div></div>`
+  const body = lead ? `<div class="tara-split"><aside class="tara-feature">${fontText('ranking-label', esc(def.label) + ' · بیشترین مقدار')}
+      ${fontText('ranking-lead-value', share(lead.value) || fmtMetric(def,lead.value), 'strong')}
+      ${fontText('ranking-lead-name', esc(lead.name), 'b')}
+      ${additive ? fontText('ranking-lead-total', faCompact(lead.value) + (def.money ? ' تومان' : ''), 'small') : ''}</aside>
+      <div class="tara-ranking">${shown.map(row => `<div>${fontText('ranking-name:' + row.key, esc(row.name))}<i><em style="width:${100*row.value/peak}%"></em></i>
+      ${fontText('ranking-share:' + row.key, share(row.value), 'b')}
+      ${fontText('ranking-value:' + row.key, additive ? faCompact(row.value) : fmtMetric(def,row.value), 'small')}</div>`).join('')}</div></div>`
     : file ? fileEmpty(s) : '<div class="s-empty">برای این شاخص در بازهٔ انتخابی داده‌ای وجود ندارد.</div>';
   return `<section class="slide">${slideHead(R,s,file ? fileSourceLabel(s) : periodOf(d))}<div class="s-body">${body}</div>${slideFoot(R,s,num)}</section>`;
 }
@@ -2205,12 +2233,12 @@ function renderFindings(R, s, num){
   return `<section class="slide">${slideHead(R,s,periodOf(d))}<div class="s-body">${body}</div>${slideFoot(R, s, num)}</section>`;
 }
 function briefShareChart(groups, id, def){
-  const grouped = groups.map(g => ({name:g.name,value:metricValue(id,g.t,g.t)}))
+  const grouped = groups.map(g => ({key:g.key,name:g.name,value:metricValue(id,g.t,g.t)}))
     .filter(g => g.value > 0).sort((a,b) => b.value-a.value);
   const total = grouped.reduce((sum,g) => sum + g.value,0);
   if(!total) return '';
   const slices = grouped.slice(0,5);
-  if(grouped.length > 5) slices.push({name:'سایر',value:grouped.slice(5).reduce((sum,g) => sum+g.value,0)});
+  if(grouped.length > 5) slices.push({key:'__rest',name:'سایر',value:grouped.slice(5).reduce((sum,g) => sum+g.value,0)});
   const colors = [S.cfg.theme?.accent || '#fed813','#414141','#d99a24','#858585','#c8bc92','#ddd'];
   let end = 0;
   const stops = slices.map((g,i) => {
@@ -2218,8 +2246,9 @@ function briefShareChart(groups, id, def){
     end += 100*g.value/total;
     return colors[i]+' '+start+'% '+end+'%';
   });
-  return `<article class="brief-chart"><h3>سهم از ${esc(def.label)}</h3><div><i style="background:conic-gradient(${esc(stops.join(','))})"></i><ul>${slices.map((g,i) =>
-    `<li><b style="background:${esc(colors[i])}"></b>${esc(g.name)} <strong>${fa(100*g.value/total,1)}٪</strong></li>`).join('')}</ul></div></article>`;
+  return `<article class="brief-chart">${fontText('share-label:' + id, 'سهم از ' + esc(def.label), 'h3')}<div><i style="background:conic-gradient(${esc(stops.join(','))})"></i><ul>${slices.map((g,i) =>
+    `<li><b style="background:${esc(colors[i])}"></b>${fontText('share-name:' + id + ':' + g.key, esc(g.name))}
+    ${fontText('share-value:' + id + ':' + g.key, fa(100*g.value/total,1) + '٪', 'strong')}</li>`).join('')}</ul></div></article>`;
 }
 const briefScopes = [{id:'display',title:'کمپین‌های غیرارسالی'}, {id:'messages',title:'کمپین‌های ارسالی'}];
 function renderBrief(R,s,num){
@@ -2231,7 +2260,7 @@ function renderBrief(R,s,num){
   const ids = (file ? f?.ms || [] : s.metrics || []).filter(id => defs[id]?.ok);
   const cards = ids.filter(id => !defs[id].groupOnly).map(id => {
     const def = defs[id], value = metricValue(id,d.t,d.t);
-    return `<div>${E('l:'+id,esc(def.label),'','span')}${E('v:'+id,esc(fmtMetric(def,value)),'','strong')}${def.money ? 'تومان' : ''}${E('d:'+id,deltaHtml(def,value,d.pt && metricValue(id,d.pt,d.pt),d),'','small')}</div>`;
+    return `<div>${E('l:'+id,esc(def.label),'','span')}${E('v:'+id,esc(fmtMetric(def,value)),'','strong')}${def.money ? fontText('u:'+id,'تومان','em','brief-unit') : ''}${E('d:'+id,deltaHtml(def,value,d.pt && metricValue(id,d.pt,d.pt),d),'','small')}</div>`;
   }).join('');
   let detail = '';
   if(file){
@@ -2257,7 +2286,7 @@ function renderBrief(R,s,num){
     detail = [s.shareFirst || 'cost',s.shareSecond || 'clicks'].filter(id => defs[id]?.ok).map(id => briefShareChart(groups,id,defs[id])).join('');
   }else detail = slideTableHtml(R,s);
   const kicker = file ? fileSourceLabel(s) : periodOf(d);
-  const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span','brief-kicker')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${esc(kicker)}</div>
+  const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span','brief-kicker')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${fontText('kicker',esc(kicker))}</div>
     <div class="brief-logos"><div class="brief-logo-box brief-client-logo s-logo-btn" data-logo title="تغییر لوگوی مشتری">${logoHtml(R)}</div>
     <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,kicker);
   return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? 'brief-table-detail' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R, s, num)}</section>`;
@@ -2410,13 +2439,13 @@ function deliveryPages(R,s,first){
 }
 function renderMockups(R, s, num, slots){
   const picker = s.type === 'gallery' && slots.length > 1 ? `<form class="tara-picker" aria-label="انتخاب نمونه تبلیغ">
-    ${slots.map((slot,i) => `<label><input type="radio" name="sample" value="${slot}" ${i === 0 ? 'checked' : ''}><span>${esc(readShot(s.id,slot).caption || 'نمونهٔ تبلیغ ' + fa(slot))}</span></label>`).join('')}</form>` : '';
+    ${slots.map((slot,i) => `<label><input type="radio" name="sample" value="${slot}" ${i === 0 ? 'checked' : ''}>${fontText('sample-label:' + slot, esc(readShot(s.id,slot).caption || 'نمونهٔ تبلیغ ' + fa(slot)))}</label>`).join('')}</form>` : '';
   return `<section class="slide">${slideHead(R, s, periodOf(dataFor(s)))}
     <div class="s-body"><div class="mock-stage${picker ? ' tara-gallery' : slots.length === 1 ? ' mock-single' : ''}">${picker}${slots.map(slot => {
       const shot = readShot(s.id, slot);
       return `<figure class="mock-item" data-sample-slot="${slot}"><div class="mock-platform"><div class="mock-device mock-${deviceForSlot(s, slot)}"><div class="mock-screen">
         ${shot.src ? `<img src="${esc(shot.src)}" style="${cropStyle(shot)}" alt="تصویر تبلیغ ${fa(slot)}">` : ''}
-        </div></div></div><figcaption class="mock-caption">${esc(shot.caption)}</figcaption></figure>`;
+        </div></div></div>${fontText('caption:' + slot, esc(shot.caption), 'figcaption', 'mock-caption')}</figure>`;
     }).join('')}</div></div>${slideFoot(R, s, num)}</section>`;
 }
 function renderSlide(R, s, num){
@@ -2472,7 +2501,7 @@ function drawChart(R, s, canvas){
     }
   }
   if(!ms.length) return null;
-  const spec = {type:s.chart || 'combo', th, labels:groups.map(g => g.name),
+  const spec = {type:s.chart || 'combo', th, fontSize:savedFontSize(s.id, 'font:chart'), labels:groups.map(g => g.name),
     series:ms.map(id => ({label:defs[id].label, pct:!!defs[id].pct, formula:!!defs[id].formula,
       file:!!defs[id].file, money:!!defs[id].money, values:groups.map(g => metricValue(id, g.t, all))}))};
   const chart = renderChartSpec(canvas, spec);
@@ -2480,9 +2509,9 @@ function drawChart(R, s, canvas){
   return chart;
 }
 const chartSpecs = new WeakMap();
-function renderChartSpec(canvas, {type, th, labels, series}, animate = false){
+function renderChartSpec(canvas, {type, th, labels, series, fontSize}, animate = false){
   const colors = [th.accent, th.second];
-  const font = {family:th.dark ? 'TaraReport, ' + FONT : FONT, size:15};
+  const font = {family:th.dark ? 'TaraReport, ' + FONT : FONT, size:fontSize || 15};
   const textColor = th.dark ? '#d4cbdc' : '#6B6E7C';
   const tooltip = {rtl:true, titleFont:font, bodyFont:font};
   const tick = def => v => def.formula ? fmtMetric(def,v) : def.pct ? faPct(v) : faCompact(v);
@@ -2491,7 +2520,7 @@ function renderChartSpec(canvas, {type, th, labels, series}, animate = false){
     const def = series[0];
     config = {type:'doughnut', data:{labels, datasets:[{data:def.values,
       backgroundColor:labels.map((g, i) => i === 0 ? th.accent : i === 1 ? th.second : PIE[(i - 2) % PIE.length]), borderColor:'#fff', borderWidth:3}]},
-      options:{cutout:'58%', plugins:{legend:{position:'left', rtl:true, textDirection:'rtl', labels:{color:textColor, font:{...font, size:16}, padding:16, boxWidth:16, boxHeight:16,
+      options:{cutout:'58%', plugins:{legend:{position:'left', rtl:true, textDirection:'rtl', labels:{color:textColor, font:{...font, size:fontSize || 16}, padding:16, boxWidth:16, boxHeight:16,
         generateLabels(chart){
           const ds = chart.data.datasets[0], sum = ds.data.reduce((a, b) => a + b, 0);
           return chart.data.labels.map((label, i) => {
@@ -2521,7 +2550,7 @@ function renderChartSpec(canvas, {type, th, labels, series}, animate = false){
       position: horizontal ? (i === 0 ? 'bottom' : 'top') : (i === 0 ? 'right' : 'left'),
       beginAtZero:true, grid:{display:i === 0, color:th.dark ? '#ffffff20' : '#F0EBE1'}, border:{display:false},
       ticks:{font, color:textColor, callback:tick(def), maxTicksLimit:6},
-      title:{display:true, text:def.label + (def.money ? ' (تومان)' : ''), font:{...font, size:14, weight:'600'}, color:th.dark ? textColor : colors[i]}
+      title:{display:true, text:def.label + (def.money ? ' (تومان)' : ''), font:{...font, size:fontSize || 14, weight:'600'}, color:th.dark ? textColor : colors[i]}
     });
     const catAxis = {grid:{display:false}, border:{color:'#E5DFD2'},
       ticks:{font, color:th.dark ? textColor : '#3E424C', autoSkip:true, maxRotation:0, autoSkipPadding:14,
@@ -2529,7 +2558,7 @@ function renderChartSpec(canvas, {type, th, labels, series}, animate = false){
     const scales = horizontal ? {y:{...catAxis, position:'right'}, x:valAxis(series[0], 0)} : {x:catAxis, y:valAxis(series[0], 0)};
     if(series[1]) scales[horizontal ? 'x1' : 'y1'] = valAxis(series[1], 1);
     config = {type:'bar', data:{labels, datasets}, options:{indexAxis: horizontal ? 'y' : 'x', scales,
-      plugins:{legend:{position:'top', align:'start', rtl:true, labels:{color:textColor, font:{...font, size:16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
+      plugins:{legend:{position:'top', align:'start', rtl:true, labels:{color:textColor, font:{...font, size:fontSize || 16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
         tooltip:{...tooltip, callbacks:{label:c => `${c.dataset.label}: ${fmtMetric(series[c.datasetIndex], c.raw)}`}}}}};
   }
   // Sized from the slide's own 1280×720 layout: a responsive chart would
@@ -2543,6 +2572,7 @@ function renderChartSpec(canvas, {type, th, labels, series}, animate = false){
 
 // ---------- Views ----------
 function route(){
+  fontToolsEvents?.abort();
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
   const [id, sub] = h.split('/');
   closePresent();
@@ -2707,21 +2737,26 @@ function annotationText(sid){
   return formatManualNumbers(S.edits[sid]?.annotation ?? S.cfg.tpl?.[sid]?.annotation ?? '');
 }
 function annotationFontSize(sid){
-  return S.edits[sid]?.annotationSize ?? S.cfg.tpl?.[sid]?.annotationSize ?? 0;
+  return savedFontSize(sid, 'annotationSize');
 }
 function drawAnnotation(slide, text, fontSize){
   const box = document.createElement('aside');
   const words = document.createElement('span');
   box.className = 'slide-annotation';
+  box.dataset.font = 'annotation';
   words.textContent = text;
   box.appendChild(words);
   slide.appendChild(box);
+  fitAnnotation(box, fontSize);
+  return box;
+}
+function fitAnnotation(box, fontSize){
+  box.style.removeProperty('font-size');
   if(fontSize) box.style.fontSize = fontSize + 'px';
   else{
     let size = 21;
-    while(words.offsetHeight > box.clientHeight - 16 && size > 14) box.style.fontSize = --size + 'px';
+    while(box.firstChild.offsetHeight > box.clientHeight - 16 && size > 14) box.style.fontSize = --size + 'px';
   }
-  return box;
 }
 function editAnnotation(R, sid){
   const dialog = $('#annotationDialog'), input = $('#annotationText');
@@ -2892,6 +2927,7 @@ function editShot(sid, slot){
   dialog.showModal();
 }
 function renderDeck(R){
+  fontToolsEvents?.abort();
   destroyCharts();
   const editing = document.body.classList.contains('editing');
   const slides = enabledSlides();
@@ -2922,7 +2958,11 @@ function renderDeck(R){
     </div>`).join('')}
     <div class="add-slide"><span>افزودن اسلاید${hiddenCount ? ` — ${fa(hiddenCount)} اسلاید پنهان تو تنظیمات` : ''}</span>
       ${addSlideTypes(R).map(t => `<button type="button" class="btn sm" data-add="${t}">+ ${esc(SLIDE_TYPES[t])}</button>`).join('')}
-    </div></div>`;
+    </div>${editing ? `<form class="font-tools" hidden aria-label="تنظیم اندازهٔ فونت">
+      <label><span>اندازهٔ فونت</span><input class="inp" name="size" inputmode="numeric" dir="ltr" required aria-label="اندازهٔ فونت به پیکسل"></label>
+      <button class="btn sm primary" type="submit">اعمال</button>
+      <button class="btn sm" type="button" data-font-reset>خودکار</button>
+    </form>` : ''}</div>`;
   $('#deckActions').innerHTML = `
     ${templatePicker(R, 'deck')}
     <button type="button" class="btn ${S.cfg.tplSavedAt ? 'saved' : ''}" id="saveTpl" title="${esc(savedLabel())}">${ICON.save}<span class="t">ذخیره قالب</span></button>
@@ -2974,6 +3014,7 @@ function fitSlideText(slide){
     if(ratio < 1) content.style.zoom = ratio;
   }
   $$('.kpi-v, .ct-name', slide).forEach(el => {
+    if(el.style.getPropertyPriority('font-size') === 'important') return;
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
     while(el.scrollWidth > el.clientWidth + 1 && size > 14){ size -= 1; el.style.fontSize = size + 'px'; }
@@ -2986,6 +3027,7 @@ function fitSlideText(slide){
     if(h > room) t.style.zoom = Math.max(0.55, room / h).toFixed(3);
   });
   $$('.an-body', slide).forEach(el => {
+    if(el.style.getPropertyPriority('font-size') === 'important') return;
     el.style.fontSize = '';
     const box = el.parentElement;
     let size = parseFloat(getComputedStyle(el).fontSize);
@@ -2997,8 +3039,116 @@ function fitFrames(root){
 }
 const ro = window.ResizeObserver ? new ResizeObserver(() => fitFrames()) : null;
 
+let fontToolsEvents;
+function wireFontTools(deck){
+  const form = $('.font-tools', deck);
+  if(!form) return;
+  const input = form.elements.size, label = $('label span', form);
+  const selector = '.slide :is([data-k],[data-font])';
+  fontToolsEvents = new AbortController();
+  const options = {signal:fontToolsEvents.signal};
+  let target;
+  function close(){
+    target?.removeAttribute('data-font-active');
+    target = null;
+    form.hidden = true;
+  }
+  function position(){
+    if(!target) return;
+    if(!target.isConnected){ close(); return; }
+    const r = target.getBoundingClientRect();
+    const frame = target.closest('.s-frame').getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+    const top = Math.max(8, $('.deck-bar')?.getBoundingClientRect().bottom || 8, viewport?.offsetTop || 0);
+    if((r.bottom <= top || r.top >= bottom || r.bottom <= frame.top || r.top >= frame.bottom) &&
+       !form.contains(document.activeElement)){ close(); return; }
+    const w = form.offsetWidth, h = form.offsetHeight;
+    const y = r.top - h - 6 >= top ? r.top - h - 6 : r.bottom + 6;
+    form.style.top = Math.max(top, Math.min(y, bottom - h - 8)) + 'px';
+    form.style.left = Math.max(8, Math.min(r.right - w, document.documentElement.clientWidth - w - 8)) + 'px';
+  }
+  function show(el){
+    if(!el || target === el) return;
+    close();
+    target = el;
+    target.setAttribute('data-font-active', '');
+    label.textContent = target.matches('canvas') ? 'اندازهٔ متن نمودار' : 'اندازهٔ فونت';
+    refresh();
+    form.hidden = false;
+    position();
+  }
+  function refresh(){
+    input.setCustomValidity('');
+    input.value = fa(Math.round(target.matches('canvas') ?
+      chartSpecs.get(target)?.fontSize || 15 : parseFloat(getComputedStyle(target).fontSize)));
+  }
+  function apply(size){
+    if(!target?.isConnected){ close(); return; }
+    const sid = target.closest('.slide').dataset.sid, key = fontSizeKey(target);
+    if(size === savedFontSize(sid, key)){ refresh(); return; }
+    const ed = S.edits[sid] ||= {};
+    if(size || S.cfg.tpl?.[sid]?.[key]) ed[key] = size;
+    else delete ed[key];
+    if(!Object.keys(ed).length) delete S.edits[sid];
+    clearTimeout(editTimer);
+    if(!store.set(S.editKey, S.edits)) toast('ذخیرهٔ اندازهٔ فونت ممکن نشد.');
+    $$('.slide', target.closest('.slide-item')).forEach(slide => {
+      $$('[data-k],[data-font]', slide).filter(el => fontSizeKey(el) === key).forEach(el => {
+        if(el.matches('canvas')){
+          const spec = chartSpecs.get(el), chart = Chart.getChart(el);
+          if(!spec || !chart) return;
+          spec.fontSize = size;
+          chart.destroy();
+          S.charts[S.charts.indexOf(chart)] = renderChartSpec(el, spec);
+        }else if(key === 'annotationSize') fitAnnotation(el, size);
+        else if(size) el.style.setProperty('font-size', size + 'px', 'important');
+        else el.style.removeProperty('font-size');
+      });
+      fitSlideText(slide);
+    });
+    refresh();
+    position();
+  }
+  deck.addEventListener('focusin', e => show(e.target.closest(selector)), options);
+  deck.addEventListener('click', e => show(e.target.closest(selector)), options);
+  document.addEventListener('pointerdown', e => {
+    if(!form.contains(e.target) && !(deck.contains(e.target) && e.target.closest(selector))) close();
+  }, options);
+  document.addEventListener('focusin', e => {
+    if(!form.contains(e.target) && !(deck.contains(e.target) && e.target.closest(selector))) close();
+  }, options);
+  document.addEventListener('keydown', e => {
+    if(!target || e.defaultPrevented) return;
+    if(e.key === 'Escape'){
+      if(form.contains(document.activeElement)) target.focus({preventScroll:true});
+      close();
+    }else if(e.altKey && e.shiftKey && e.code === 'KeyF'){
+      e.preventDefault();
+      input.select();
+      input.focus();
+    }
+  }, options);
+  document.addEventListener('scroll', position, {...options, capture:true, passive:true});
+  window.addEventListener('resize', position, options);
+  window.visualViewport?.addEventListener('resize', position, options);
+  input.addEventListener('input', () => input.setCustomValidity(''));
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const value = input.value.trim().replace(/[۰-۹٠-٩]/g, digit => FA_DIG[digit]);
+    if(!/^\d{1,3}$/.test(value) || +value < 1 || +value > 160){
+      input.setCustomValidity('یک عدد از ۱ تا ۱۶۰ وارد کن.');
+      input.reportValidity();
+      return;
+    }
+    apply(+value);
+  });
+  $('[data-font-reset]', form).addEventListener('click', () => apply(0));
+}
+
 function wireDeck(R){
   const deck = $('#deck');
+  wireFontTools(deck);
   if(ro){ ro.disconnect(); ro.observe(deck); }
   deck.addEventListener('change', e => {
     const input = e.target;
@@ -4458,6 +4608,11 @@ function snapshot(slideEl, interactive, print){
     c.replaceWith(img);
   });
   $$('[contenteditable]', clone).forEach(n => n.removeAttribute('contenteditable'));
+  $$('[data-font], [data-font-active]', clone).forEach(n => {
+    if(n.hasAttribute('data-font')) n.removeAttribute('tabindex');
+    n.removeAttribute('data-font');
+    n.removeAttribute('data-font-active');
+  });
   $$('.row-x, .card-grip', clone).forEach(n => n.remove());
   $$('[data-k]', clone).forEach(n => {
     if(!n.textContent.trim() && !n.querySelector('img')) n.classList.add('x-empty');

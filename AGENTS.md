@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 11 Dec 2026.
+Last updated: 12 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -353,6 +353,7 @@ Appliance City starts with `Publishers - Total` and `Items - Total`. The owner c
 - An ad-sample slide supports 1–12 samples on a single slide. The sample picker switches frames in the deck, presentation and interactive HTML. PDF and script-free previews show all samples in a grid on that slide. Images and captions stay with the period and return if the count is increased again.
 - Dark charts use readable legend, axis and tooltip typography in the deck and standalone player. Chart rendering waits for the report font, and the dark editor focus, KPI changes and Other table row use dark-theme contrast colors.
 - The campaign-list subtitle shows the date range. The business name in each footer follows the slide group's name or the editable client name on the cover. The same footer appears in presentation and exports.
+- In edit mode, clicking or focusing slide text opens a font-size toolbar for that text block. Click a canvas chart to set its label, axis, legend and tooltip text size together. Sizes are in slide pixels. They are saved per period, carried by Save Template, and applied in presentation, PDF and HTML independently of changes to the report data. Auto restores the default size for the selected block.
 - The compact brief header has a yellow kicker above a white report title and an enlarged client logo with display-only trimming.
 - The brief overview pairs the editable client logo with the fixed Yektanet artwork. Its two campaign panels default to visible. Optional per-slide `scopeVisible` flags control the panels, and inline edits use the existing template and period keys.
 - The Shahrfarsh skin (`brief`) uses four editable slides and a scrolling HTML export. Each template keeps its ordinary and brief slide lists separately. Both use the same report preferences. A slide or group campaign selection overrides automatic message/display segmentation.
