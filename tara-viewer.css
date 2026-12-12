@@ -51,6 +51,8 @@
   .story-content .sec-title{font-size:clamp(28px,4.6vw,64px);overflow-wrap:anywhere}
   .story-content .sec-bar{height:clamp(62px,11vw,150px)}
   .story-content .tara-split{align-items:stretch;gap:5vw}
+  .story-content .medium-ranking{grid-template-rows:auto}
+  .story-content .ranking-scroll{max-height:clamp(220px,calc(100dvh - 235px),460px)}
   .story-content .tara-feature{position:relative;overflow:hidden}
   .story-content .tara-feature:before{content:'';position:absolute;pointer-events:none;left:-6em;bottom:-8em;width:15em;height:15em;transform:rotate(-23deg);border:1px solid var(--line);border-radius:37%;box-shadow:0 0 0 13px color-mix(in srgb,var(--bright) 7%,transparent),0 0 0 31px color-mix(in srgb,var(--bright) 4%,transparent)}
   .story-content .tara-feature strong{font-size:clamp(54px,6.6vw,99px)}

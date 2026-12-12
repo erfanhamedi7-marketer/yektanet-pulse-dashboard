@@ -355,6 +355,7 @@ Appliance City starts with `Publishers - Total` and `Items - Total`. The owner c
 
 ### 6.3 Slides
 - Slide tables scroll through all rows in the deck, presentation and HTML, including script-free previews. PDF limits report-table rows and aggregates overflow into Other. Uploaded-file and delivery tables paginate in PDF.
+- Medium ranking slides show all ranked media in a scrollable list in the deck, presentation and HTML. The PDF export only groups rows into Other when they overflow the slide. Report rates in Other are recalculated from combined inputs.
 - New standard templates include the campaign ranking charts, findings and ad samples. Ranking is a chart format that takes the first selected metric by medium. Findings and ad samples are available from Add Slide. Existing layouts retain their slides and edit keys when legacy ranking and gallery types are migrated.
 - An ad-sample slide supports 1–12 samples on a single slide. The sample picker switches frames in the deck, presentation and interactive HTML. PDF and script-free previews show all samples in a grid on that slide. Images and captions stay with the period and return if the count is increased again.
 - Dark charts use readable legend, axis and tooltip typography in the deck and standalone player. Chart rendering waits for the report font, and the dark editor focus, KPI changes and Other table row use dark-theme contrast colors.
