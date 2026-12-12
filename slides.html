@@ -419,6 +419,21 @@
   .s-num{font-weight:800;color:var(--ink);font-size:16px;letter-spacing:.04em;}
   .s-empty{height:100%;display:flex;align-items:center;justify-content:center;color:#6B6E7C;font-size:22px;font-weight:600;
     background:#FAF7F0;border-radius:24px;border:1px dashed #E3DACA;}
+  .top-items{display:flex;flex-direction:column;gap:14px;height:100%;}
+  .top-items h3{margin:0;font-size:28px;line-height:1.35;color:inherit;}
+  .top-item-grid{display:grid;grid-template-columns:repeat(var(--item-count),minmax(0,1fr));gap:18px;flex:1;min-height:0;}
+  .top-item{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;margin:0;padding:14px;gap:12px;
+    background:#faf7f0;border:1px solid #efe8da;border-radius:20px;}
+  .top-item-visual{display:grid;place-items:center;min-height:0;overflow:hidden;border-radius:12px;background:#fff;color:#6b6e7c;font-size:17px;}
+  .top-item-visual img{width:100%;height:100%;min-height:0;object-fit:contain;display:block;}
+  .top-item-visual:has(img) span{display:none;}
+  .top-item-info{display:grid;gap:6px;align-content:start;min-height:100px;padding:0 4px;}
+  .top-item-text{font-size:21px;font-weight:650;line-height:1.35;overflow-wrap:anywhere;white-space:pre-line;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+  .top-item-ctr{display:flex;align-items:baseline;gap:10px;color:var(--ink);font-weight:750;}
+  .top-item-ctr bdi{font-size:28px;}
+  .tara .top-item{background:var(--panel);border-color:var(--line);color:#faf7ff;}
+  .tara .top-item-ctr{color:var(--bright);}
   .s-note{position:absolute;bottom:0;right:0;left:0;font-size:15px;color:#5E6270;min-height:24px;}
 
   /* Cover */
@@ -1413,6 +1428,13 @@ function syncBriefLayout(R, cfg){
     }
     cfg[layout] = true;
   }
+  const topItemsLayout = brief ? 'topItemsAddedBrief' : 'topItemsAdded';
+  if(deliveryPart(R) && !cfg[topItemsLayout]){
+    if(!cfg.slides.some(s => s.type === 'items' && s.deliveryView === 'top')){
+      cfg.slides.push(newSlide(R,'items-top','delivery-items-top'));
+    }
+    cfg[topItemsLayout] = true;
+  }
   for(const slides of [cfg.slides,cfg.alternateSlides]){
     if(!Array.isArray(slides)) continue;
     for(let i=0; i<slides.length; i++){
@@ -1440,6 +1462,7 @@ function taraBlackFridayTemplate(R){
 const SLIDE_TYPES = {
   publishers:'آمار کلی پابلیشر', items:'آمار کلی محتوا',
   'publishers-table':'جدول پابلیشر', 'items-table':'جدول محتوا',
+  'items-top':'آیتم‌های برتر بر اساس CTR',
   briefOverview:'نمای کلی یک‌صفحه‌ای', briefShares:'شاخص‌ها و سهم مدیوم‌ها', briefTable:'شاخص‌ها و جدول',
   findings:'جمع‌بندی کمپین', gallery:'نمونه تبلیغات اجرا شده',
   desktop:'اسکرین‌شات دسکتاپ', mobile:'اسکرین‌شات موبایل',
@@ -1449,7 +1472,8 @@ const ADD_SLIDES = ['chart', 'table', 'kpis', 'campaigns', 'text', 'findings', '
 const deliveryPart = R => R.parts.find(part => part.id === 'appliance-city');
 const deliveryEnabled = (R, kind) => S.cfg.deliveryOptions?.[kind]?.enabled ?? !!deliveryPart(R);
 const addSlideTypes = R => [...ADD_SLIDES,...Object.keys(deliveryReports).filter(kind => deliveryEnabled(R,kind))
-  .flatMap(kind => [kind,kind+'-table'])];
+  .flatMap(kind => kind === 'items' ? [kind,kind+'-table','items-top'] : [kind,kind+'-table'])];
+const slideType = s => ({table:s.type+'-table',top:'items-top'}[s.deliveryView] || s.type);
 const isMockup = s => ['desktop','mobile','gallery'].includes(s.type);
 const MAX_SAMPLE_COUNT = 12;
 $('#slideCss').append(Array.from({length:MAX_SAMPLE_COUNT}, (_, i) => {
@@ -2421,10 +2445,26 @@ function deliveryPages(R,s,first){
   const rows = scopedDeliveryRows(R,s).filter(row =>
     (filter === 'all' || row.dedicated === (filter === 'dedicated')) &&
     (!table || !s.deliveryMedium || mediumFor(row) === s.deliveryMedium));
-  const result = summarizeDelivery(rows,publisher,mediumFor,
-    publisher && s.includeNonDedicated === undefined && options?.dedicated === undefined);
   const empty = '<div class="s-empty">برای این انتخاب داده‌ای ثبت نشده است.</div>';
   if(!rows.length){ page(empty); return pages; }
+  if(s.deliveryView === 'top'){
+    const ranked = rankDeliveryItems(rows,mediumFor,3);
+    if(!ranked.length) page('<div class="s-empty">آیتمی با نمایش ثبت‌شده در این انتخاب وجود ندارد.</div>');
+    for(const [medium,items] of ranked){
+      page(`<div class="top-items"><h3 dir="auto">${esc(medium)}</h3>
+        <div class="top-item-grid" style="--item-count:${items.length}">
+          ${items.map(item => `<figure class="top-item">
+            <div class="top-item-visual"><span>پیش‌نمایش تصویر موجود نیست</span>
+              ${item.imageUrl ? `<img alt="" referrerpolicy="no-referrer" src="${esc(item.imageUrl)}">` : ''}</div>
+            <figcaption class="top-item-info"><div class="top-item-text" dir="auto">${esc(item.name || 'بدون متن تبلیغ')}</div>
+              <div class="top-item-ctr"><span>CTR</span><bdi dir="ltr">${fa(100*item.ctr,item.ctr < .001 ? 4 : 2)}٪</bdi></div></figcaption>
+          </figure>`).join('')}
+        </div></div>`);
+    }
+    return pages;
+  }
+  const result = summarizeDelivery(rows,publisher,mediumFor,
+    publisher && s.includeNonDedicated === undefined && options?.dedicated === undefined);
   if(!table){
     const label = publisher ? 'تعداد پابلیشر' : 'تعداد محتوا';
     const cards = [['total',publisher ? 'کل پابلیشرهای دارای نمایش' : 'کل محتواها',result.count]];
@@ -2958,7 +2998,7 @@ function renderDeck(R){
   $('#view').innerHTML = backBar(R) + `<div class="deck" id="deck">${slides.map((s, i) => `
     <div class="slide-item" data-sid="${esc(s.id)}">
       <div class="slide-tools">
-        <span class="lbl"><button type="button" class="slide-grip" data-sgrip title="بکش تا ترتیب اسلاید عوض بشه" aria-label="جابه‌جا کردن اسلاید">⠿</button><b>${fa(i + 1)}</b>${esc(SLIDE_TYPES[s.deliveryView === 'table' ? s.type+'-table' : s.type] || s.type)}${isEdited(s.id) ? ' <span class="badge">ویرایش‌شده</span>' : ''}${Array.isArray(s.campaigns) ? ` — <span title="این اسلاید فقط کمپین‌های انتخابی خودش رو می‌شمره">${fa(s.campaigns.length)} کمپین انتخابی</span>` : ''}${partsLabel(R, s) ? ` — فقط ${esc(partsLabel(R, s))}` : ''}${s.period && s.period.preset ? ' — بازه‌ی جدا' : ''}${slideGroupOf(s) ? ` <span class="badge" title="گروه اسلاید">${esc(slideGroupOf(s).name || 'گروه')}</span>` : ''}</span>
+        <span class="lbl"><button type="button" class="slide-grip" data-sgrip title="بکش تا ترتیب اسلاید عوض بشه" aria-label="جابه‌جا کردن اسلاید">⠿</button><b>${fa(i + 1)}</b>${esc(SLIDE_TYPES[slideType(s)] || s.type)}${isEdited(s.id) ? ' <span class="badge">ویرایش‌شده</span>' : ''}${Array.isArray(s.campaigns) ? ` — <span title="این اسلاید فقط کمپین‌های انتخابی خودش رو می‌شمره">${fa(s.campaigns.length)} کمپین انتخابی</span>` : ''}${partsLabel(R, s) ? ` — فقط ${esc(partsLabel(R, s))}` : ''}${s.period && s.period.preset ? ' — بازه‌ی جدا' : ''}${slideGroupOf(s) ? ` <span class="badge" title="گروه اسلاید">${esc(slideGroupOf(s).name || 'گروه')}</span>` : ''}</span>
         <span class="grp">
           ${isMockup(s) ? mockUpload(s) : ''}
           ${editing ? deliveryTableFilters(R,s) : ''}
@@ -3016,6 +3056,7 @@ function renderDeck(R){
   fitFrames();
   $$('#deck .slide').forEach(fitSlideText);
   $$('#deck .brief-client-logo img').forEach(img => { img.briefReady = fitBriefLogo(img); });
+  $$('.top-item-visual img', $('#deck')).forEach(img => { img.bannerReady = img.decode().catch(() => img.remove()); });
   wireDeck(R);
 }
 
@@ -3377,6 +3418,7 @@ function newSlide(R, type, id){
   const defs = defsById(R), ok = id => defs[id] && defs[id].ok;
   const main = mainAction(ok);
   const base = {id: id || type + '-' + uid(), type, on:true, title:SLIDE_TYPES[type]};
+  if(type === 'items-top') return {...base,type:'items',deliveryView:'top'};
   const kind = type.replace(/-table$/, '');
   if(Object.hasOwn(deliveryReports,kind)){
     const table = type.endsWith('-table');
@@ -3404,7 +3446,7 @@ function resetSlide(R, sid){
   if(i < 0) return;
   const s = list[i];
   const builtIn = (S.skin === 'brief' ? briefSlides(R) : defaultSlides(R)).find(d => d.id === sid);
-  list[i] = Object.assign(builtIn || newSlide(R, s.deliveryView === 'table' ? s.type+'-table' : s.type, sid), {on: s.on !== false}, s.group ? {group: s.group} : {});
+  list[i] = Object.assign(builtIn || newSlide(R, slideType(s), sid), {on: s.on !== false}, s.group ? {group: s.group} : {});
   if(S.cfg.tpl) delete S.cfg.tpl[sid];
   delete S.edits[sid];
   saveCfg();
@@ -3581,7 +3623,7 @@ function renderSettings(R){
         ${shareDefs.map(m => `<option value="${esc(m.id)}" ${m.id === current ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>`;
     }).join('')}</div>` : '';
     return `<details class="slide-set ${s.on === false ? 'off' : ''}" id="set-${esc(s.id)}" ${S.focusSlide === s.id ? 'open' : ''}>
-      <summary><button type="button" class="slide-grip" data-setgrip title="بکش تا ترتیب اسلاید عوض بشه" aria-label="جابه‌جا کردن اسلاید" onclick="event.preventDefault()">⠿</button><span class="num">${fa(i + 1)}</span><span class="t">${esc(s.title || SLIDE_TYPES[s.type])}<span class="ty">${esc(SLIDE_TYPES[s.deliveryView === 'table' ? s.type+'-table' : s.type])}${ownPer ? ' — بازه‌ی جدا' : ''}${own ? ' — کمپین‌های انتخابی' : ''}${only ? ' — فقط ' + esc(partsLabel(R, s)) : ''}</span></span>
+      <summary><button type="button" class="slide-grip" data-setgrip title="بکش تا ترتیب اسلاید عوض بشه" aria-label="جابه‌جا کردن اسلاید" onclick="event.preventDefault()">⠿</button><span class="num">${fa(i + 1)}</span><span class="t">${esc(s.title || SLIDE_TYPES[s.type])}<span class="ty">${esc(SLIDE_TYPES[slideType(s)])}${ownPer ? ' — بازه‌ی جدا' : ''}${own ? ' — کمپین‌های انتخابی' : ''}${only ? ' — فقط ' + esc(partsLabel(R, s)) : ''}</span></span>
         <label class="check" onclick="event.stopPropagation()"><input type="checkbox" data-s="${i}" data-prop="on" ${s.on !== false ? 'checked' : ''}>نمایش</label></summary>
       <div class="body">
         ${s.type === 'cover' ? '<p class="hint">عنوان، برچسب و لوگوی جلد از بخش «عنوان و ظاهر» بالا میاد؛ روی خود اسلاید هم قابل ویرایشه.</p>'
@@ -4643,6 +4685,7 @@ async function deckSnapshots(interactive = false, print = false){
   try{
     await Promise.all($$('#deck .mock-screen img').map(img => img.decode()));
     await Promise.all($$('#deck .brief-client-logo img').map(img => img.briefReady));
+    await Promise.all($$('#deck .top-item-visual img').map(img => img.bannerReady));
     if(slides.some(s => !s.isConnected)) return [];
     return slides.map(sl => snapshot(sl, interactive, print));
   }catch{ toast('تصویر آماده نشد. گزارش را دوباره باز کن.'); return []; }
@@ -4824,19 +4867,29 @@ async function exportHtml(){
       return res.text();
     }));
     const images = slides.flatMap(sl => $$('img[src]', sl)).filter(img => !img.src.startsWith('data:'));
+    const requiredImages = new Set(images.filter(img => !img.closest('.top-item-visual')).map(img => img.src));
     const sources = new Map(await Promise.all([...new Set(images.map(img => img.src))].map(async src => {
-      const res = await fetch(src);
-      if(!res.ok) throw Error();
-      const blob = await res.blob();
-      const data = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-      return [src, data];
+      try{
+        const res = await fetch(src);
+        if(!res.ok) throw Error();
+        const blob = await res.blob();
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        return [src, data];
+      }catch(error){
+        if(requiredImages.has(src)) throw error;
+        return [src, null];
+      }
     })));
-    images.forEach(img => { img.src = sources.get(img.src); });
+    images.forEach(img => {
+      const source = sources.get(img.src);
+      if(source) img.src = source;
+      else img.remove();
+    });
     if(slides.some(sl => sl.querySelector('[data-chart-spec]'))){
       const res = await fetch($('#chartLibrary').src);
       if(!res.ok) throw Error();
