@@ -5055,6 +5055,14 @@ async function exportHtml(){
     content.className = 'story-content';
     content.append(...sl.childNodes);
     sl.append(content);
+    content.querySelectorAll('.kpi-v').forEach(value => {
+      const size = value.style.fontSize;
+      if(!size) return;
+      if(value.style.getPropertyPriority('font-size') === 'important') value.style.setProperty('--kpi-custom-size', size);
+      value.style.setProperty('--kpi-snapshot-size', size);
+      value.setAttribute('data-kpi-snapshot-size', '');
+      value.style.removeProperty('font-size');
+    });
     content.querySelectorAll('.ct-t,.kpi-t,.tara-ranking>div,.tara-findings article').forEach((el,i) => el.style.setProperty('--i',Math.min(i,14)));
   });
   const frames = slides.map((sl,i) => `<div class="x-frame" id="section-${i+1}">${sl.outerHTML}</div>`).join('\n');
@@ -5212,6 +5220,21 @@ function startHtmlViewer(){
     entry.chart.destroy();
     entry.chart = renderChartSpec(canvas,entry.spec,animate && !reduced.matches);
   }
+  function fitKpis(slide){
+    slide.querySelectorAll('.kpi-v').forEach(value => {
+      value.style.removeProperty('--kpi-fit-size');
+      value.removeAttribute('data-kpi-wrap');
+      const width = value.clientWidth;
+      if(!width || value.scrollWidth <= width) return;
+      let size = parseFloat(getComputedStyle(value).fontSize);
+      const minimum = Math.min(12,size);
+      while(value.scrollWidth > width && size > minimum){
+        size = Math.max(minimum,Math.floor(size * (width - 1) / value.scrollWidth));
+        value.style.setProperty('--kpi-fit-size',size + 'px');
+      }
+      if(value.scrollWidth > width) value.setAttribute('data-kpi-wrap','');
+    });
+  }
   function show(index){
     const nextIndex = Math.max(0, Math.min(frames.length - 1, index));
     const entering = nextIndex !== active;
@@ -5222,6 +5245,7 @@ function startHtmlViewer(){
     });
     const frame = frames[active], slide = frame.firstElementChild;
     if(dots){
+      fitKpis(slide);
       if(entering){
         slide.scrollTop = 0;
         const hash = '#' + encodeURIComponent(slide.dataset.sid);
@@ -5274,6 +5298,7 @@ function startHtmlViewer(){
     e.preventDefault();
   });
   window.addEventListener('resize', () => show(active));
+  if(dots) document.fonts?.ready.then(() => fitKpis(frames[active].firstElementChild));
   const linkedSlide = () => dots ? Math.max(0,frames.findIndex(f => '#' + encodeURIComponent(f.firstElementChild.dataset.sid) === location.hash)) : 0;
   if(dots) window.addEventListener('hashchange',() => show(linkedSlide()));
   show(linkedSlide());

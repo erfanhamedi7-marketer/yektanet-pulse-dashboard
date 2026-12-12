@@ -30,8 +30,10 @@
   .story-content .kpi-t{display:block;padding:clamp(14px,2vw,27px);border:0;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;background:transparent}
   .story-content .kpi-t:nth-child(5){background:linear-gradient(130deg,var(--panel),var(--base))}
   .story-content .kpi-l,.story-content .tara-findings h3{margin:10px 0 4px;font-size:15px}
-  .story-content .kpi-v,.story-content .tara-findings strong{font-size:clamp(24px,3.2vw,50px)!important;line-height:1.35}
-  .story-content .kpi-t:first-child .kpi-v{font-size:clamp(21px,2.6vw,39px)!important}
+  .story-content .tara-findings strong{font-size:clamp(24px,3.2vw,50px)!important;line-height:1.35}
+  .story-content .kpi-v{--kpi-size:clamp(24px,3.2vw,50px);font-size:min(var(--kpi-custom-size,var(--kpi-size)),var(--kpi-fit-size,1000px));line-height:1.35;max-width:100%}
+  .story-content .kpi-t:first-child .kpi-v{--kpi-size:clamp(21px,2.6vw,39px)}
+  .story-content .kpi-v[data-kpi-wrap]{white-space:normal;overflow-wrap:anywhere}
   .story-content .kpi-v,.story-content .kpi-u{display:inline-block}
   .story-content .kpi-u{font-size:14px;margin-inline-start:5px}
   .story-content .s-body:has(.s-chart,.s-table){overflow:auto;scrollbar-color:var(--line) var(--base)}
@@ -86,8 +88,8 @@
   .story-content .ct-grid .ct-name{font-size:13px!important}
   .story-content .ct-grid .ct-n{width:23px}
   .story-content .kpi-t{padding:12px 9px}
-  .story-content .kpi-v{font-size:clamp(19px,5.3vw,29px)!important}
-  .story-content .kpi-t:first-child .kpi-v{font-size:clamp(16px,4.25vw,24px)!important}
+  .story-content .kpi-v{--kpi-size:clamp(19px,5.3vw,29px)}
+  .story-content .kpi-t:first-child .kpi-v{--kpi-size:clamp(16px,4.25vw,24px)}
   .story-content .kpi-l{font-size:13px}
   .story-content .tara-split,.story-content .tara-findings,.story-content .an-grid,.story-content .mock-stage{grid-template-columns:1fr;gap:12px}
   .story-content .tara-feature{min-height:0;grid-template-columns:1fr auto;padding:12px 18px;gap:4px}
@@ -114,4 +116,7 @@
 @keyframes story-scale{from{opacity:0;transform:scale(.91)}to{opacity:1;transform:none}}
 @keyframes story-extend{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.tara-viewer .x-nav:before{transition:none}}
-@media print{.story-content{display:contents}}
+@media print{
+  .story-content{display:contents}
+  .story-content .kpi-v[data-kpi-snapshot-size]{font-size:var(--kpi-snapshot-size)}
+}
