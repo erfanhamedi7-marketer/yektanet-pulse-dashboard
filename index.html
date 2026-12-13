@@ -2964,9 +2964,9 @@ function renderSectionsShell(){
       ${p.kind === 'quality' ? `
         <p>هر شماره فقط یک‌بار و با تاریخ، کمپین و محتوای اولین ثبت شمرده می‌شود. اگر حداقل یک وضعیت «سفارش» داشته باشد، تبدیل‌شده است.</p>
         <div class="card" id="quality-daily">
-          <div class="card-head"><h2>لیدهای یکتا و تبدیل‌ها به تفکیک روز</h2></div>
-          <p>تبدیل‌ها در روز ثبت اولین لید هر شماره نمایش داده می‌شوند.</p>
-          <div class="chart-box"><canvas id="qualityDaily" role="img" aria-label="تعداد روزانهٔ لیدهای یکتا و لیدهای تبدیل‌شده"></canvas></div>
+          <div class="card-head"><h2>لیدهای یکتا و نرخ تبدیل روزانه</h2></div>
+          <p>خط نارنجی نشان می‌دهد چند درصد از لیدهای ثبت‌شده در هر روز به سفارش رسیده‌اند.</p>
+          <div class="chart-box"><canvas id="qualityDaily" role="img" aria-label="تعداد لیدهای یکتا و درصد تبدیل روزانه"></canvas></div>
         </div>
         <div id="qualityTables"></div>` : `
       ${p.kind === 'cpi' ? cpiCards(p) : (p.kind === 'budget' ? `
@@ -5166,6 +5166,10 @@ function addLeadQuality(){
   });
 }
 
+function leadConversionPercent(row){
+  return row?.leads ? 100*row.orders/row.leads : null;
+}
+
 function drawLeadQualityChart(project, daily){
   const canvas = document.getElementById('qualityDaily');
   chartInstances.qualityDaily?.destroy();
@@ -5177,13 +5181,13 @@ function drawLeadQualityChart(project, daily){
   for(const d = new Date(toInputDate(from)+'T12:00:00'); d <= end; d.setDate(d.getDate()+1)){
     days.push(localIso(d));
   }
-  const counts = key => days.map(day=>daily.get(fromInputDate(day))?.[key] || 0);
+  const rows = days.map(day=>daily.get(fromInputDate(day)));
   chartInstances.qualityDaily = makeChart(canvas,{
     type:'bar',
     data:{labels:days,datasets:[
-      {label:'لیدهای یکتا',data:counts('leads'),backgroundColor:project.theme.accent,
+      {label:'لیدهای یکتا',data:rows.map(r=>r?.leads || 0),backgroundColor:project.theme.accent,
        borderRadius:4,maxBarThickness:30,order:2,pointStyle:'rectRounded'},
-      {type:'line',label:'تبدیل‌شده به سفارش',data:counts('orders'),borderColor:'#DF761A',
+      {type:'line',label:'نرخ تبدیل (%)',yAxisID:'y1',data:rows.map(leadConversionPercent),borderColor:'#DF761A',
        backgroundColor:'#DF761A',borderWidth:2,pointRadius:days.length>60 ? 0 : 2.5,pointHoverRadius:5,order:1}
     ]},
     options:{
@@ -5191,11 +5195,17 @@ function drawLeadQualityChart(project, daily){
       interaction:{mode:'index',intersect:false},
       plugins:{
         legend:{rtl:true,labels:{usePointStyle:true,boxWidth:10,font:{family:'Tahoma, sans-serif'},padding:14}},
-        tooltip:{rtl:true,bodyFont:{family:'Tahoma, sans-serif'}}
+        tooltip:{rtl:true,bodyFont:{family:'Tahoma, sans-serif'},
+          callbacks:{label:ctx=>ctx.dataset.yAxisID === 'y1'
+            ? 'نرخ تبدیل: '+fmtNum(ctx.parsed.y,2)+'%'
+            : 'لیدهای یکتا: '+fmtNum(ctx.parsed.y)}
+        }
       },
       scales:{
         x:{grid:{display:false},ticks:{callback:axisDay,color:CHART_INK.tick}},
-        y:{beginAtZero:true,grid:{color:CHART_INK.grid},ticks:{precision:0,callback:axisNum,color:CHART_INK.tick}}
+        y:{beginAtZero:true,grid:{color:CHART_INK.grid},ticks:{precision:0,callback:axisNum,color:project.theme.accent}},
+        y1:{position:'right',min:0,suggestedMax:1,grid:{display:false},
+            ticks:{color:'#B85809',callback:v=>Number(v.toFixed(2))+'%'}}
       }
     }
   });
@@ -5226,8 +5236,8 @@ function drawLeadQuality(project){
       group.orders += row.orders;
     }
   }
-  const rate = r => r.leads ? fmtNum(100*r.orders/r.leads,2)+'%' : '—';
-  const cards = [['نرخ تبدیل لید به سفارش',rate(total)],['لیدهای یکتا',fmtNum(total.leads)],['تبدیل‌شده به سفارش',fmtNum(total.orders)]];
+  const rate = r => r.leads ? fmtNum(leadConversionPercent(r),2)+'%' : '—';
+  const cards = [['نرخ تبدیل کل (CR)',rate(total)],['لیدهای یکتا',fmtNum(total.leads)],['تبدیل‌شده به سفارش',fmtNum(total.orders)]];
   document.getElementById('kpis-'+project.id).innerHTML = cards.map(([label,value],i)=>`
     <div class="kpi"><div class="value ${i?'':'accent'}"><bdi dir="ltr">${value}</bdi></div>
     <div class="label">${label}</div></div>`).join('');
