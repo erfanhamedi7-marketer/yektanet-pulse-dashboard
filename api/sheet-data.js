@@ -71,6 +71,28 @@ function compact(values){
   return { headers, rows: filled };
 }
 
+const KIAVIN = '1JQHde0TSnqJIJ7kPd7cg9q7E6iiwpXB7kCvDwWBxwWc';
+const QUALITY = 'Lead Quality';
+
+// Return daily counts only. No contact details or individual statuses reach the client.
+function leadQuality(values){
+  const [headers = [], ...rows] = values || [];
+  const cols = ['تاریخ ثبت','utm_campaign','utm_content','وضعیت'].map(h => headers.indexOf(h));
+  if(cols.includes(-1)) throw Error('ستون‌های تب کیفیت لید کامل نیستند');
+  const groups = new Map();
+  for(const row of rows){
+    const [stamp, campaign, content, status] = cols.map(i => String(row[i] ?? '').trim());
+    if(!stamp) continue;
+    const date = stamp.split('T')[0];
+    const key = JSON.stringify([date,campaign,content]);
+    if(!groups.has(key)) groups.set(key,[date,campaign,content,0,0]);
+    const counts = groups.get(key);
+    counts[3]++;
+    if(status === 'سفارش') counts[4]++;
+  }
+  return {headers:['date','campaign','content','leads','orders'],rows:[...groups.values()]};
+}
+
 async function readSheets(spreadsheetId, sheets){
   const client = getClient();
   // UNFORMATTED_VALUE returns the cell's real number instead of the text the
@@ -86,7 +108,8 @@ async function readSheets(spreadsheetId, sheets){
     try{
       const response = await client.request({ url });
       const out = {};
-      (response.data.valueRanges || []).forEach((vr, i) => { out[sheets[i]] = compact(vr.values); });
+      (response.data.valueRanges || []).forEach((vr, i) => { out[sheets[i]] = spreadsheetId === KIAVIN && sheets[i] === QUALITY
+        ? leadQuality(vr.values) : compact(vr.values); });
       return out;
     }catch(err){
       if(!isQuota(err) || attempt >= 2) throw err;
@@ -120,7 +143,7 @@ async function registeredSource(id, sheets) {
     for (const row of pages) {
       const [page,enabled,,,,,book] = row;
       if (!page || !book || String(enabled).toLowerCase()==='false') continue;
-      if (!sources.has(book)) sources.set(book,new Set());
+      if (!sources.has(book)) sources.set(book,new Set(book === KIAVIN ? [QUALITY] : []));
       for (const name of row.slice(7,9).filter(Boolean)) sources.get(book).add(name);
     }
     registryCache = {at:Date.now(),sources};

@@ -119,6 +119,9 @@
   .coverage-legend b{color:var(--text);font-family:var(--font-mono);font-weight:600;}
 
   /* KPI grid */
+  #kpis-kiavin-quality{grid-template-columns:repeat(3,minmax(0,1fr));}
+  #kpis-kiavin-quality .kpi{min-height:0;justify-content:center;}
+  #qualityTables .campaign{overflow-wrap:anywhere;}
   .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px;}
   .kpi{
     position:relative;background:var(--surface);border:1px solid var(--border);
@@ -2753,7 +2756,7 @@ function renderCampaignDropdown(project, slot){
       <label class="ms-option" data-search="${escapeHtml(searchKey(o.label + ' ' + o.key))}">
         <input type="checkbox" class="ms-item${slot.suffix}-${project.id}" value="${escapeHtml(o.key)}" ${allSelected || (sel!=='ALL' && sel.has(o.key)) ? 'checked':''}>
         <span class="ms-option-label">${escapeHtml(o.label)}</span>
-        <span class="ms-option-cost">${fmtMoney(o.cost)}</span>
+        <span class="ms-option-cost">${project.kind === 'quality' ? '' : fmtMoney(o.cost)}</span>
       </label>`).join('')}
     <div class="ms-empty" hidden>چیزی پیدا نشد</div>
   `;
@@ -2958,6 +2961,9 @@ function renderSectionsShell(){
       <div class="coverage-note" id="coverageNote-${p.id}"></div>
       <div class="seg-chips" id="segChips-${p.id}" hidden></div>
       <div class="kpis" id="kpis-${p.id}"></div>
+      ${p.kind === 'quality' ? `
+        <p>هر ردیف، حتی با وضعیت «تکراری - اشتباه»، یک لید است. نرخ تبدیل برابر است با تعداد سفارش‌ها تقسیم بر کل لیدها.</p>
+        <div id="qualityTables"></div>` : `
       ${p.kind === 'cpi' ? cpiCards(p) : (p.kind === 'budget' ? `
       <div class="card">
         <div class="card-head">
@@ -3077,7 +3083,7 @@ function renderSectionsShell(){
           <div class="client-msg" id="clientMsg-${p.id}" contenteditable="true" dir="rtl" spellcheck="false"
                role="textbox" aria-multiline="true" aria-label="متن گزارش برای مشتری"></div>
         </div>
-      </div>
+      </div>`}
     </div>
   `).join('');
 
@@ -5143,9 +5149,65 @@ document.addEventListener('click', async e => {
   }catch(err){ console.error('copy failed', err); }
 });
 
+function addLeadQuality(){
+  const parent = PROJECTS.find(p=>p.spreadsheetId === '1JQHde0TSnqJIJ7kPd7cg9q7E6iiwpXB7kCvDwWBxwWc');
+  if(!parent || PROJECTS.some(p=>p.id === 'kiavin-quality')) return;
+  PROJECTS.push({
+    id:'kiavin-quality', kind:'quality', group:parent.group || parent.id,
+    title:'کیفیت لید', partTitle:'کیفیت لید', theme:parent.theme, logo:parent.logo,
+    spreadsheetId:parent.spreadsheetId, refSheet:'Lead Quality',
+    subtitle:'نرخ تبدیل بر اساس تاریخ ثبت لید محاسبه می‌شود.',
+    ownDateFilter:true, defaultRangeDays:'All'
+  });
+}
+
+function drawLeadQuality(project){
+  const {from,to} = sectionRange(project);
+  const {campaigns} = projectState[project.id];
+  const total = {leads:0,orders:0};
+  const dimensions = [
+    {key:'campaign',label:'کمپین',groups:new Map()},
+    {key:'content',label:'utm_content',groups:new Map()}
+  ];
+  for(const row of project.rawRef){
+    if(row.date < from || row.date > to || (campaigns !== 'ALL' && !campaigns.has(row.campaign))) continue;
+    total.leads += row.leads;
+    total.orders += row.orders;
+    for(const {key,groups} of dimensions){
+      const name = row[key] || 'نامشخص';
+      if(!groups.has(name)) groups.set(name,{name,leads:0,orders:0});
+      const group = groups.get(name);
+      group.leads += row.leads;
+      group.orders += row.orders;
+    }
+  }
+  const rate = r => r.leads ? fmtNum(100*r.orders/r.leads,2)+'%' : '—';
+  const cards = [['نرخ تبدیل لید به سفارش',rate(total)],['کل لیدها',fmtNum(total.leads)],['تبدیل‌شده به سفارش',fmtNum(total.orders)]];
+  document.getElementById('kpis-'+project.id).innerHTML = cards.map(([label,value],i)=>`
+    <div class="kpi"><div class="value ${i?'':'accent'}"><bdi dir="ltr">${value}</bdi></div>
+    <div class="label">${label}</div></div>`).join('');
+  const cells = r => `<td>${fmtNum(r.leads)}</td><td>${fmtNum(r.orders)}</td><td><bdi dir="ltr">${rate(r)}</bdi></td>`;
+  document.getElementById('qualityTables').innerHTML = dimensions.map(({key,label,groups})=>{
+    const rows = [...groups.values()].sort((a,b)=>b.leads-a.leads || b.orders-a.orders);
+    return `<div class="card" id="quality-${key}">
+      <div class="card-head"><h2>نرخ تبدیل به تفکیک <bdi>${label}</bdi></h2></div>
+      ${rows.length ? `<div class="cpa-table-wrap"><table class="cpa-table">
+        <thead><tr><th>${label}</th><th>کل لیدها</th><th>سفارش</th><th>نرخ تبدیل</th></tr></thead>
+        <tbody>${rows.map(r=>`<tr><td class="campaign"><bdi>${escapeHtml(r.name)}</bdi></td>${cells(r)}</tr>`).join('')}</tbody>
+        <tfoot><tr><td class="campaign">مجموع</td>${cells(total)}</tr></tfoot>
+      </table></div>` : 'برای این انتخاب لیدی ثبت نشده است.'}
+    </div>`;
+  }).join('');
+  fitKpiValues(document.getElementById('kpis-'+project.id));
+}
+
 function drawSection(project){
   // Every filter change lands here, so the filter lists catch up with it too.
   if(projectState[project.id]){ renderCampaignDropdown(project); renderSegChips(project); }
+  if(project.kind === 'quality'){
+    if(!project.error) drawLeadQuality(project);
+    return;
+  }
   if(project.kind === 'budget'){ updateBudgetSection(project); return renderClientMessage(project); }
   if(project.kind === 'cpi'){ updateCpiSection(project); return renderClientMessage(project); }
   if(project.error) return;
@@ -5304,6 +5366,17 @@ async function loadProject(project){
     return rows;
   }
   try{
+    if(project.kind === 'quality'){
+      const today = todayStr();
+      project.rawRef = (await read(project.refSheet)).map(r=>({
+        ...r, date:normDate(r.date), campaign:r.campaign || 'نامشخص', campaignLabel:r.campaign || 'نامشخص'
+      })).filter(r=>/^\d{8}$/.test(r.date) && r.date < today);
+      project.rawCost = [];
+      const dates = project.rawRef.map(r=>r.date).sort();
+      project.minDate = dates[0];
+      project.maxDate = dates.at(-1);
+      return;
+    }
     if(project.kind === 'budget'){
       const [blendRows, budgetRows] = await Promise.all([
         read(project.blendSheet),
@@ -5716,6 +5789,7 @@ const preferences = dashboardSettings({
 });
 async function init(user){
   await loadDashboardPages(PROJECTS,ALL_PROJECTS);
+  addLeadQuality();
   await preferences.load(user);
   if (!PROJECTS.length) { setStatus('live','هیچ صفحهٔ فعالی در شیت تنظیمات نیست.'); return; }
   setStatus('loading','در حال خوندن شیت‌های همه‌ی پروژه‌ها...');

@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 12 Dec 2026.
+Last updated: 13 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -90,6 +90,8 @@ Yektanet) with **conversions** (installs, KYC, leads, purchases, sessions… fro
 ## 3. Data flow and architecture (`index.html`)
 
 ### Owner settings
+
+Kiavin (قیطران) has a dashboard-only کیفیت لید subtab attached by workbook ID when its catalogue entry is active. The sheet API aggregates Lead Quality by registration day, utm_campaign and utm_content before returning counts. Each row is a lead, only سفارش converts. Never send names or phone numbers to the browser.
 
 Dashboard Pages is the shared customer catalogue for the main dashboard and weekly report.
 A new enabled row creates a page on both. Existing sections inherit the calculations of their
