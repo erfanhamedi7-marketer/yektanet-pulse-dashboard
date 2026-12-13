@@ -527,7 +527,7 @@
     overflow-x:auto;overflow-y:auto;max-height:420px;
     border:1px solid var(--border);border-radius:var(--radius-sm);
   }
-  .cpa-table thead th{position:sticky;top:0;background:var(--surface-2);z-index:1;}
+  .cpa-table thead th{position:sticky;top:0;background:var(--surface-2);z-index:2;}
   .cpa-table{width:100%;border-collapse:collapse;font-size:12px;}
   .cpa-table th{
     text-align:right;font-weight:700;font-size:11px;color:var(--text-muted);
@@ -540,6 +540,17 @@
   .cpa-table{--stripe:#FCFAF5;}
   .cpa-table tbody tr:nth-child(even){background:var(--stripe);}
   .cpa-table tbody tr:hover{background:var(--accent-soft);}
+  @media screen{
+    .cpa-table thead th:first-child, .cpa-table td:first-child{
+      position:sticky;right:0;box-shadow:-8px 0 10px -8px rgba(58,46,24,.22);
+    }
+    .cpa-table thead th:first-child{z-index:3;}
+    .cpa-table td:first-child{z-index:1;background:var(--surface);}
+    .cpa-table tbody tr:nth-child(even) td:first-child{background:var(--stripe);}
+    .cpa-table tbody tr:hover td:first-child{
+      background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--surface);
+    }
+  }
   .cpa-table td.campaign{font-family:var(--font-ui);font-weight:700;white-space:normal;min-width:150px;}
   .filter-name{
     background:none;border:none;padding:0;margin:0;cursor:pointer;text-align:right;
@@ -701,13 +712,6 @@
     .cpa-table-wrap{max-height:min(62vh,440px);border-radius:14px;margin-inline:-2px;}
     .cpa-table{font-size:11.5px;}
     .cpa-table th, .cpa-table td{padding:8px 9px;}
-    .cpa-table th:first-child, .cpa-table td:first-child{
-      position:sticky;right:0;z-index:1;background:var(--surface);
-      box-shadow:-8px 0 10px -8px rgba(58,46,24,.22);
-    }
-    .cpa-table thead th:first-child{z-index:3;background:var(--surface-2);}
-    .cpa-table tbody tr:nth-child(even) td:first-child{background:var(--stripe);}
-    .cpa-table tfoot td:first-child{background:var(--surface);}
     .cpa-table td.campaign{min-width:118px;max-width:44vw;overflow-wrap:anywhere;}
   }
   @media (max-width:380px){
@@ -751,7 +755,7 @@
      whole tables instead of scroll boxes, charts as pictures, plain names. */
   .report-doc .r-chart-img{display:block;width:100%;height:100%;object-fit:contain;}
   .report-doc .cpa-table-wrap{max-height:none;overflow-y:visible;overflow-x:auto;}
-  .report-doc .cpa-table thead th{position:static;}
+  .report-doc .cpa-table thead th{top:auto;}
   .report-doc .filter-name{border-bottom:none;cursor:default;}
   .report-doc .kpi.pickable{cursor:default;}
   .report-doc .kpi:hover, .report-doc .card:hover{transform:none;}
