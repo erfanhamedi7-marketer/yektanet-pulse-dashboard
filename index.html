@@ -2963,6 +2963,11 @@ function renderSectionsShell(){
       <div class="kpis" id="kpis-${p.id}"></div>
       ${p.kind === 'quality' ? `
         <p>هر شماره فقط یک‌بار و با تاریخ، کمپین و محتوای اولین ثبت شمرده می‌شود. اگر حداقل یک وضعیت «سفارش» داشته باشد، تبدیل‌شده است.</p>
+        <div class="card" id="quality-daily">
+          <div class="card-head"><h2>لیدهای یکتا و تبدیل‌ها به تفکیک روز</h2></div>
+          <p>تبدیل‌ها در روز ثبت اولین لید هر شماره نمایش داده می‌شوند.</p>
+          <div class="chart-box"><canvas id="qualityDaily" role="img" aria-label="تعداد روزانهٔ لیدهای یکتا و لیدهای تبدیل‌شده"></canvas></div>
+        </div>
         <div id="qualityTables"></div>` : `
       ${p.kind === 'cpi' ? cpiCards(p) : (p.kind === 'budget' ? `
       <div class="card">
@@ -5161,9 +5166,45 @@ function addLeadQuality(){
   });
 }
 
+function drawLeadQualityChart(project, daily){
+  const canvas = document.getElementById('qualityDaily');
+  chartInstances.qualityDaily?.destroy();
+  document.getElementById('quality-daily').hidden = !daily.size || !window.Chart;
+  if(!daily.size || !window.Chart) return;
+  const {from,to} = sectionRange(project);
+  const days = [];
+  const end = new Date(toInputDate(to)+'T12:00:00');
+  for(const d = new Date(toInputDate(from)+'T12:00:00'); d <= end; d.setDate(d.getDate()+1)){
+    days.push(localIso(d));
+  }
+  const counts = key => days.map(day=>daily.get(fromInputDate(day))?.[key] || 0);
+  chartInstances.qualityDaily = makeChart(canvas,{
+    type:'bar',
+    data:{labels:days,datasets:[
+      {label:'لیدهای یکتا',data:counts('leads'),backgroundColor:project.theme.accent,
+       borderRadius:4,maxBarThickness:30,order:2,pointStyle:'rectRounded'},
+      {type:'line',label:'تبدیل‌شده به سفارش',data:counts('orders'),borderColor:'#DF761A',
+       backgroundColor:'#DF761A',borderWidth:2,pointRadius:days.length>60 ? 0 : 2.5,pointHoverRadius:5,order:1}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{rtl:true,labels:{usePointStyle:true,boxWidth:10,font:{family:'Tahoma, sans-serif'},padding:14}},
+        tooltip:{rtl:true,bodyFont:{family:'Tahoma, sans-serif'}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{callback:axisDay,color:CHART_INK.tick}},
+        y:{beginAtZero:true,grid:{color:CHART_INK.grid},ticks:{precision:0,callback:axisNum,color:CHART_INK.tick}}
+      }
+    }
+  });
+}
+
 function drawLeadQuality(project){
   const {from,to} = sectionRange(project);
   const {campaigns} = projectState[project.id];
+  const daily = new Map();
   const total = {leads:0,orders:0};
   const dimensions = [
     {key:'campaign',label:'کمپین',groups:new Map()},
@@ -5173,6 +5214,10 @@ function drawLeadQuality(project){
     if(row.date < from || row.date > to || (campaigns !== 'ALL' && !campaigns.has(row.campaign))) continue;
     total.leads += row.leads;
     total.orders += row.orders;
+    if(!daily.has(row.date)) daily.set(row.date,{leads:0,orders:0});
+    const day = daily.get(row.date);
+    day.leads += row.leads;
+    day.orders += row.orders;
     for(const {key,groups} of dimensions){
       const name = row[key] || 'نامشخص';
       if(!groups.has(name)) groups.set(name,{name,leads:0,orders:0});
@@ -5199,6 +5244,7 @@ function drawLeadQuality(project){
     </div>`;
   }).join('');
   fitKpiValues(document.getElementById('kpis-'+project.id));
+  drawLeadQualityChart(project,daily);
 }
 
 function drawSection(project){

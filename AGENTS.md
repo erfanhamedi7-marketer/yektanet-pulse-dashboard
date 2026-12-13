@@ -91,7 +91,7 @@ Yektanet) with **conversions** (installs, KYC, leads, purchases, sessions… fro
 
 ### Owner settings
 
-Kiavin (قیطران) has a dashboard-only کیفیت لید subtab attached by workbook ID when its catalogue entry is active. The sheet API aggregates Lead Quality by registration day, utm_campaign and utm_content before returning counts. Count each normalized phone once at its earliest registration, with any سفارش through yesterday counting as one conversion. Never send names or phone numbers to the browser.
+Kiavin (قیطران) has a dashboard-only کیفیت لید subtab attached by workbook ID when its catalogue entry is active. The sheet API aggregates Lead Quality by registration day, utm_campaign and utm_content before returning counts. Count each normalized phone once at its earliest registration, with any سفارش through yesterday counting as one conversion. Daily bars and the conversion line share the same first-registration dates and filters as the tables. Never send names or phone numbers to the browser.
 
 Dashboard Pages is the shared customer catalogue for the main dashboard and weekly report.
 A new enabled row creates a page on both. Existing sections inherit the calculations of their
