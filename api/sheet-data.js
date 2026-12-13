@@ -77,18 +77,29 @@ const QUALITY = 'Lead Quality';
 // Return daily counts only. No contact details or individual statuses reach the client.
 function leadQuality(values){
   const [headers = [], ...rows] = values || [];
-  const cols = ['تاریخ ثبت','utm_campaign','utm_content','وضعیت'].map(h => headers.indexOf(h));
+  const cols = ['تاریخ ثبت','utm_campaign','utm_content','وضعیت','شماره تماس'].map(h => headers.indexOf(h));
   if(cols.includes(-1)) throw Error('ستون‌های تب کیفیت لید کامل نیستند');
-  const groups = new Map();
+  const leads = new Map();
+  const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'}).format(new Date());
   for(const row of rows){
-    const [stamp, campaign, content, status] = cols.map(i => String(row[i] ?? '').trim());
-    if(!stamp) continue;
+    const [stamp, campaign, content, status, raw] = cols.map(i => String(row[i] ?? '').trim());
+    const phone = raw.replace(/[۰-۹٠-٩]/g, d => String(d.charCodeAt(0) & 15))
+      .replace(/\D/g,'').replace(/^(?:0098|98|0)(?=9\d{9}$)/,'');
+    if(!phone || !stamp || stamp >= today) continue;
+    // Keep first-touch attribution even when a later row records the order.
+    const prior = leads.get(phone);
+    const lead = !prior || stamp < prior.stamp ? {stamp,campaign,content} : prior;
+    lead.converted = prior?.converted || status === 'سفارش';
+    leads.set(phone,lead);
+  }
+  const groups = new Map();
+  for(const {stamp,campaign,content,converted} of leads.values()){
     const date = stamp.split('T')[0];
     const key = JSON.stringify([date,campaign,content]);
     if(!groups.has(key)) groups.set(key,[date,campaign,content,0,0]);
     const counts = groups.get(key);
     counts[3]++;
-    if(status === 'سفارش') counts[4]++;
+    if(converted) counts[4]++;
   }
   return {headers:['date','campaign','content','leads','orders'],rows:[...groups.values()]};
 }

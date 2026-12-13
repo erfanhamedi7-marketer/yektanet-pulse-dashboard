@@ -2962,7 +2962,7 @@ function renderSectionsShell(){
       <div class="seg-chips" id="segChips-${p.id}" hidden></div>
       <div class="kpis" id="kpis-${p.id}"></div>
       ${p.kind === 'quality' ? `
-        <p>هر ردیف، حتی با وضعیت «تکراری - اشتباه»، یک لید است. نرخ تبدیل برابر است با تعداد سفارش‌ها تقسیم بر کل لیدها.</p>
+        <p>هر شماره فقط یک‌بار و با تاریخ، کمپین و محتوای اولین ثبت شمرده می‌شود. اگر حداقل یک وضعیت «سفارش» داشته باشد، تبدیل‌شده است.</p>
         <div id="qualityTables"></div>` : `
       ${p.kind === 'cpi' ? cpiCards(p) : (p.kind === 'budget' ? `
       <div class="card">
@@ -5182,7 +5182,7 @@ function drawLeadQuality(project){
     }
   }
   const rate = r => r.leads ? fmtNum(100*r.orders/r.leads,2)+'%' : '—';
-  const cards = [['نرخ تبدیل لید به سفارش',rate(total)],['کل لیدها',fmtNum(total.leads)],['تبدیل‌شده به سفارش',fmtNum(total.orders)]];
+  const cards = [['نرخ تبدیل لید به سفارش',rate(total)],['لیدهای یکتا',fmtNum(total.leads)],['تبدیل‌شده به سفارش',fmtNum(total.orders)]];
   document.getElementById('kpis-'+project.id).innerHTML = cards.map(([label,value],i)=>`
     <div class="kpi"><div class="value ${i?'':'accent'}"><bdi dir="ltr">${value}</bdi></div>
     <div class="label">${label}</div></div>`).join('');
@@ -5192,7 +5192,7 @@ function drawLeadQuality(project){
     return `<div class="card" id="quality-${key}">
       <div class="card-head"><h2>نرخ تبدیل به تفکیک <bdi>${label}</bdi></h2></div>
       ${rows.length ? `<div class="cpa-table-wrap"><table class="cpa-table">
-        <thead><tr><th>${label}</th><th>کل لیدها</th><th>سفارش</th><th>نرخ تبدیل</th></tr></thead>
+        <thead><tr><th>${label}</th><th>لیدهای یکتا</th><th>تبدیل‌شده</th><th>نرخ تبدیل</th></tr></thead>
         <tbody>${rows.map(r=>`<tr><td class="campaign"><bdi>${escapeHtml(r.name)}</bdi></td>${cells(r)}</tr>`).join('')}</tbody>
         <tfoot><tr><td class="campaign">مجموع</td>${cells(total)}</tr></tfoot>
       </table></div>` : 'برای این انتخاب لیدی ثبت نشده است.'}
