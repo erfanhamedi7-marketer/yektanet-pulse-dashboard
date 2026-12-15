@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 13 Dec 2026.
+Last updated: 15 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -88,6 +88,8 @@ Yektanet) with **conversions** (installs, KYC, leads, purchases, sessions… fro
 ---
 
 ## 3. Data flow and architecture (`index.html`)
+
+Wallgold and Tabdeal use wallgoldAndTabdealProjects() in dashboard-registry.js. Both apps join Adtrace to Yektanet - App. Both web sections use Yektanet - Web alone. Tabdeal CPA groups Tabdeal - CPA Data by UTM Campaign, sums Cost Panel and Cost OS as actual spend and takes billing directly from Cost. Keep both tab names in the catalogue for API access.
 
 ### Owner settings
 

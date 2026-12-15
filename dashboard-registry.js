@@ -69,3 +69,33 @@ function taraBlackFridaySection(tara){
     defaultRangeDays: 30
   };
 }
+
+// Shared by the dashboard, weekly report and slide data engine.
+function wallgoldAndTabdealProjects(){
+  const pages = [];
+  for(const [group,groupTitle,spreadsheetId,logo,accent,ink] of [
+    ['wallgold','وال‌گلد','1y3WSl-nQ8Jxyf3llin9vQ99OmoCNnU-3cKT50fhmTDQ','/wallgold-monogram.svg','#CF8C06','#805500'],
+    ['tabdeal','تبدیل','1SNohtXlz3KuD0HHdsuwL5D0FjVd8ACTKpPfO0GiKSdM','/tabdeal-logo-light.svg','#F0B90B','#715400']
+  ]){
+    const base = {group,groupTitle,spreadsheetId,logo,ownDateFilter:true,defaultRangeDays:30,
+      theme:{accent,ink,accent2:'#217357',accentSoft:'rgba(214,157,6,0.15)'},
+      impressionsCol:'Impressions',clicksCol:'Clicks',includeUnmatchedCost:true,
+      conversionCol:'KYC',conversionLabel:'KYC',cpaLabel:'هزینه به ازای KYC'};
+    const metric = (col,label)=>({col,label,campaignTable:true,countCard:true,noRate:true});
+    pages.push({...base,id:group+'-app',title:groupTitle+' — اپ',partTitle:'اپ',
+      subtitle:'Adtrace × Yektanet - App',refSheet:'Adtrace',costSheet:'Yektanet - App',
+      showInstalls:true,installsCol:'Installs',installsLabel:'نصب',
+      ...(group==='wallgold' ? {costPerMetrics:[metric('First Trade','اولین معامله')]}
+        : {conversionCol:'Register',conversionLabel:'ثبت‌نام',cpaLabel:'هزینه به ازای ثبت‌نام'})},
+    {...base,id:group+'-web',title:groupTitle+' — وب',partTitle:'وب',
+      subtitle:'Yektanet - Web',refSheet:'Yektanet - Web',costSheet:'Yektanet - Web',
+      hideSegmentAnalysis:true,costPerMetrics:[metric('Session','سشن')]});
+    if(group==='tabdeal') pages.push({...base,id:'tabdeal-cpa',title:'تبدیل — اکشنی',partTitle:'اکشنی',
+      subtitle:'Tabdeal - CPA Data — هزینه واقعی برابر مجموع Cost Panel و Cost OS است. سود از کسر هزینه واقعی از Cost به دست می‌آید.',
+      refSheet:'Tabdeal - CPA Data',costSheet:'Tabdeal - CPA Data',
+      refCampaignCol:'UTM Campaign',costCampaignCol:'UTM Campaign',hideSegmentAnalysis:true,
+      costPerMetrics:[metric('Register','ثبت‌نام')],costLabel:'هزینه واقعی',
+      costCol:'Real Cost',billedCol:'Cost',costComponents:['Cost Panel','Cost OS']});
+  }
+  return pages;
+}

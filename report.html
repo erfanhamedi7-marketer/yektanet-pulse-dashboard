@@ -1772,7 +1772,8 @@ const ALL_PROJECTS = [
     ownDateFilter: true,
     defaultRangeDays: 30,
     theme: BRANDS.agah
-  }
+  },
+  ...wallgoldAndTabdealProjects()
 ];
 
 // A hidden project is dropped here, before anything else sees it: no tab, no
@@ -3456,6 +3457,7 @@ function computeCampaignCpaTable(project, joined){
     const cpa = c.conversion>0 && c.cost>0 ? c.cost/c.conversion : null;
     return {
       key, label:c.label, cost:c.cost, conversion:c.conversion, activeDays:c.days.size,
+      billed: project.billedCol ? c.costExtras[project.billedCol] || 0 : c.conversion * (project.dealPrice || 0),
       hasRef:c.hasRef, hasCost:c.hasCost,
       share: totalCost>0 ? c.cost/totalCost*100 : 0,
       cpa,
@@ -3477,7 +3479,7 @@ function computeCampaignCpaTable(project, joined){
     };
   // A campaign the conversion sheet has only sessions for (no spend, no
   // conversion) still counts: its sessions are in the cards too.
-  }).filter(r=>r.cost>0 || r.conversion>0 || r.extra.some(e=>e.count>0));
+  }).filter(r=>r.cost>0 || r.billed || (project.billedCol && r.cost<0) || r.conversion>0 || r.extra.some(e=>e.count>0));
   // unmatchedGroups (Firouzeh): campaigns in both sheets first, then the ones
   // with spend only, then the ones with conversion-sheet data only, each block
   // by spend (the unspent ones by conversions, then by their first count).
@@ -3568,8 +3570,8 @@ function renderCampaignCpaTable(project, joined, elId){
              ${t.extras[i].noRate ? '' : `<td class="muted">${e.rate!==null ? e.rate.toFixed(1)+'٪' : '—'}</td>`}
              ${e.per!==null ? `<td>${fmtNum(e.per)}</td>` : e.cost<=0 ? `<td class="muted">بدون هزینه</td>`
                : `<td class="neg">بدون ${escapeHtml(t.extras[i].name)}</td>`}`).join('')}
-        ${project.dealPrice ? (()=>{
-          const billed = r.conversion * project.dealPrice, profit = billed - r.cost;
+        ${project.dealPrice || project.billedCol ? (()=>{
+          const billed = r.billed, profit = billed - r.cost;
           return `<td>${fmtNum(billed)}</td><td class="${profit < 0 ? 'neg' : 'pos'}">${fmtSigned(profit)}</td>`;
         })() : ''}
         <td class="muted">${fmtNum(r.activeDays)}</td>${custom.cells(r.key)}
@@ -3613,8 +3615,8 @@ function renderCampaignCpaTable(project, joined, elId){
               const n = sumOf(all, r=>r.extra[i].count), c = sumOf(all, r=>r.extra[i].cost), v = sumOf(all, r=>r.extra[i].conversion);
               return `<td>${fmtNum(n)}</td>${m.noRate ? '' : `<td class="muted">${v > 0 ? (n / v * 100).toFixed(1) + '٪' : '—'}</td>`}<td>${n > 0 ? fmtNum(c / n) : '—'}</td>`;
             }).join('')}
-            ${project.dealPrice ? (()=>{
-              const billed = tConv * project.dealPrice, profit = billed - tCost;
+            ${project.dealPrice || project.billedCol ? (()=>{
+              const billed = sumOf(all, r=>r.billed), profit = billed - tCost;
               return `<td>${fmtNum(billed)}</td><td class="${profit < 0 ? 'neg' : 'pos'}">${fmtSigned(profit)}</td>`;
             })() : ''}
             <td class="muted">${fmtNum(t.dayCount)} روز</td>${custom.cells(null)}
@@ -3632,7 +3634,7 @@ function renderCampaignCpaTable(project, joined, elId){
             ${(project.costExtraCols||[]).map(m=>`<th>${escapeHtml(m.label || m.col)}</th><th>هزینه به ازای ${escapeHtml(m.label || m.col)} (تومان)</th>${m.convRate ? `<th>${escapeHtml(m.convRate)}</th>` : ''}`).join('')}
             ${t.cmp ? `<th>${escapeHtml(t.cmp.col)} (${escapeHtml(t.cmp.source)})</th><th>اختلاف ${escapeHtml(t.cmp.source)} با ${escapeHtml(t.cmp.ownSource)}</th>` : ''}
             ${t.extras.map(m=>`<th>${escapeHtml(m.name)}</th>${m.noRate ? '' : `<th>نرخ ${escapeHtml(m.name)}</th>`}<th>هزینه به ازای ${escapeHtml(m.name)} (تومان)</th>`).join('')}
-            ${project.dealPrice ? `<th>Cost (${escapeHtml(label)} × ${fmtNum(project.dealPrice)})</th><th>سود (تومان)</th>` : ''}
+            ${project.billedCol ? '<th>هزینه به مشتری (تومان)</th><th>سود (تومان)</th>' : project.dealPrice ? `<th>Cost (${escapeHtml(label)} × ${fmtNum(project.dealPrice)})</th><th>سود (تومان)</th>` : ''}
             <th>روز فعال</th>${custom.head}
           </tr>
         </thead>
@@ -4870,17 +4872,23 @@ function drawSection(project){
   // dealPrice (Talaeen CPA): the client pays a fixed price per conversion, so
   // the billed Cost is conversions × price and the profit is that minus what
   // the section's own cost column (the panel's spend) says was spent.
-  if(project.dealPrice){
+  if(project.dealPrice || project.billedCol){
     const price = project.dealPrice;
-    const billed = daily.conversion.map(n => n * price);
+    const billed = project.billedCol
+      ? daily.dates.map(d=>daily.byDate[d].costExtras[project.billedCol] || 0)
+      : daily.conversion.map(n => n * price);
+    const totalBilled = billed.reduce((sum,n)=>sum+n,0);
+    const billedLabel = project.billedCol ? 'هزینه به مشتری' : 'Cost';
     const profit = daily.dates.map((d, i) => billed[i] - daily.cost[i]);
-    const prevBilled = prev ? prev.conversion * price : null;
-    cards.push({label:`Cost کل (${escapeHtml(convLabel)} × ${fmtNum(price)})`, value: fmtMoney(totalConversion * price), series: billed,
-       metric:{id:'billed', label:'Cost', data:billed, bar:true, axis:'spend'},
-       delta: prev ? withDays(deltaOf(totalConversion * price, prevBilled, 'none')) : null});
-    cards.push({label:'سود (Cost − ' + escapeHtml(project.costLabel || 'هزینه') + ')', value: fmtMoney(totalConversion * price - totalCost), series: profit,
+    const prevBilled = prev && (project.billedCol
+      ? prev.rows.reduce((sum,r)=>sum+(r.costExtras[project.billedCol] || 0),0)
+      : prev.conversion * price);
+    cards.push({label:project.billedCol ? billedLabel : `Cost کل (${escapeHtml(convLabel)} × ${fmtNum(price)})`, value: fmtMoney(totalBilled), series: billed,
+       metric:{id:'billed', label:billedLabel, data:billed, bar:true, axis:'spend'},
+       delta: prev ? withDays(deltaOf(totalBilled, prevBilled, 'none')) : null});
+    cards.push({label:'سود (' + billedLabel + ' − ' + escapeHtml(project.costLabel || 'هزینه') + ')', value: fmtMoney(totalBilled - totalCost), series: profit,
        metric:{id:'profit', label:'سود', data:profit, bar:true, axis:'spend'},
-       delta: prev ? withDays(deltaOf(totalConversion * price - totalCost, prevBilled - prev.cost, 'up')) : null});
+       delta: prev ? withDays(deltaOf(totalBilled - totalCost, prevBilled - prev.cost, 'up')) : null});
   }
   // Counts the cost sheet itself carries (KYC on Talaeen's), with their cost per.
   const costExtraTotal = (rows, col) => rows.reduce((t,r)=>t + ((r.costExtras && r.costExtras[col]) || 0), 0);
@@ -4935,7 +4943,7 @@ function drawSection(project){
     labels: daily.labels,
     metrics: cards.filter(c=>c.metric).map(c=>c.metric),
     // A deal-priced section opens on what was billed, spent and kept.
-    defaults: project.dealPrice ? ['billed', 'cost', 'profit'] : ['cost', 'cpa'],
+    defaults: project.dealPrice || project.billedCol ? ['billed', 'cost', 'profit'] : ['cost', 'cpa'],
     tooltipExtra: {id:'conv', label:convLabel, data:daily.conversion}
   });
 
@@ -5051,8 +5059,10 @@ async function loadProject(project){
       return rows.filter(r => (!e.keep || e.keep(r.campaign))
         && (!e.from || r.date >= e.from) && (!e.before || r.date < e.before));
     });
+    if(project.costComponents) costRows = costRows.map(row=>({...row,
+      [project.costCol]:project.costComponents.reduce((sum,col)=>sum+toNumber(row[col]),0)}));
     project.rawCost = normalizeCostRows(costRows, project.impressionsCol, project.clicksCol, diag,
-                                        (project.costExtraCols||[]).map(m=>m.col), project.costCol, project.costCampaignCol);
+                                        (project.costExtraCols||[]).map(m=>m.col).concat(project.billedCol || []), project.costCol, project.costCampaignCol);
     // The session comparison works off daily totals of each tab as-is, so it
     // keeps the rows the project's campaign filter removes from everything else.
     project.rawCompare = cmp ? normalizeCompareRows(compareRows, cmp.sessionsCol) : [];
