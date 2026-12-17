@@ -89,7 +89,7 @@ Yektanet) with **conversions** (installs, KYC, leads, purchases, sessions… fro
 
 ## 3. Data flow and architecture (`index.html`)
 
-Wallgold and Tabdeal use wallgoldAndTabdealProjects() in dashboard-registry.js. Both apps join Adtrace to Yektanet - App. Both web sections use Yektanet - Web alone. Tabdeal CPA groups Tabdeal - CPA Data by UTM Campaign, sums Cost Panel and Cost OS as actual spend and takes billing directly from Cost. Keep both tab names in the catalogue for API access.
+Wallgold and Tabdeal use wallgoldAndTabdealProjects() in dashboard-registry.js. Both apps join Adtrace to Yektanet - App. Tabdeal web uses Yektanet - Web alone. Wallgold web joins Wallgold - Web (Date, Medium, KYC) to Yektanet - Web (Date, Campaign, spend and Session). Its Session metric uses fromCost to retain the original card and table IDs. Tabdeal CPA groups Tabdeal - CPA Data by UTM Campaign, sums Cost Panel and Cost OS as actual spend and takes billing directly from Cost. Keep both tab names in the catalogue for API access.
 
 ### Owner settings
 

@@ -2331,7 +2331,12 @@ function computeSection(project, window){
     Object.keys(costMap).forEach(k=>{ if(!hasConv.has(costMap[k].campaign)) delete costMap[k]; });
     Object.keys(refMap).forEach(k=>{ if(!hasConv.has(refMap[k].campaign)) delete refMap[k]; });
   }
-  return buildJoinedRows(refMap, costMap, project.includeUnmatchedCost);
+  const result = buildJoinedRows(refMap, costMap, project.includeUnmatchedCost);
+  // Preserve the existing metric IDs and include sessions on cost-only days.
+  for(const metric of project.costPerMetrics || []){
+    if(metric.fromCost) for(const row of result.joined) row.extras[metric.col] = row.costExtras[metric.col] || 0;
+  }
+  return result;
 }
 
 // ---------- Global filter bar (for projects without their own date filter) ----------
@@ -5062,7 +5067,8 @@ async function loadProject(project){
     if(project.costComponents) costRows = costRows.map(row=>({...row,
       [project.costCol]:project.costComponents.reduce((sum,col)=>sum+toNumber(row[col]),0)}));
     project.rawCost = normalizeCostRows(costRows, project.impressionsCol, project.clicksCol, diag,
-                                        (project.costExtraCols||[]).map(m=>m.col).concat(project.billedCol || []), project.costCol, project.costCampaignCol);
+                                        (project.costExtraCols||[]).map(m=>m.col).concat(project.billedCol || [],
+                                          (project.costPerMetrics||[]).filter(m=>m.fromCost).map(m=>m.col)), project.costCol, project.costCampaignCol);
     // The session comparison works off daily totals of each tab as-is, so it
     // keeps the rows the project's campaign filter removes from everything else.
     project.rawCompare = cmp ? normalizeCompareRows(compareRows, cmp.sessionsCol) : [];
