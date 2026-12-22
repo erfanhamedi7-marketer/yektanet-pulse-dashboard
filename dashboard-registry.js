@@ -103,3 +103,16 @@ function wallgoldAndTabdealProjects(){
   }
   return pages;
 }
+
+function poolinoProject(){
+  return {
+    id:'poolino',title:'پولینو',subtitle:'Yektanet',
+    spreadsheetId:'1PPmNvVTyUenqBIN7rzWPb-ylvOig-utWTaI3sVjxMrQ',
+    refSheet:'Yektanet',costSheet:'Yektanet',ownDateFilter:true,defaultRangeDays:30,
+    conversionCol:'Lead',conversionLabel:'لید',cpaLabel:'هزینه به ازای لید',
+    impressionsCol:'Impressions',clicksCol:'Clicks',hideSegmentAnalysis:true,
+    includeUnmatchedCost:true,
+    costPerMetrics:[{col:'Session',label:'سشن',campaignTable:true,countCard:true,noRate:true}],
+    theme:{accent:'#217357',ink:'#19543F',accent2:'#CF781D',accentSoft:'rgba(33,115,87,0.15)'}
+  };
+}

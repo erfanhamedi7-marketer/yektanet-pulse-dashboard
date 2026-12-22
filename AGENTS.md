@@ -624,3 +624,5 @@ When you change behaviour, update in the same commit:
 - `docs/dashboard-handoff.md` (Persian detail + one dated line in its history section + the date at its top).
 
 Each rendered dashboard, report and slide table or chart can export all matching rows to XLSX before display limits or automatic Other grouping. Chart workbooks also embed the chart image.
+
+Poolino uses poolinoProject() in both engines. Its single Yektanet tab supplies spend, Lead conversions and Session counts. Access uses the enabled Dashboard Pages row.
