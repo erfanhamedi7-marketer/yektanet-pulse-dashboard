@@ -116,3 +116,19 @@ function poolinoProject(){
     theme:{accent:'#217357',ink:'#19543F',accent2:'#CF781D',accentSoft:'rgba(33,115,87,0.15)'}
   };
 }
+
+function lineProject(){
+  const panelMetric = (col,label)=>({col,label,fromCost:true,campaignTable:true,countCard:true,noRate:true});
+  return {
+    id:'line',title:'لاین',subtitle:'Looker × Yektanet',logo:'/line-logo.png',
+    spreadsheetId:'1o0u_q49MhuX1_LRs5U7jueeQ-NTOgiXQ0n54W0nORXM',
+    refSheet:'Looker',refCampaignCol:'Session campaign',
+    costSheet:'Yektanet',costCampaignCol:'UTM Campaign',
+    conversionCol:'keyEvents:kyc_popup',conversionLabel:'KYC لوکر',cpaLabel:'هزینه به ازای KYC لوکر',
+    showInstalls:true,installsCol:'Sessions',installsLabel:'سشن لوکر',
+    impressionsCol:'Impressions',clicksCol:'Clicks',includeUnmatchedCost:true,
+    ownDateFilter:true,defaultRangeDays:30,hideSegmentAnalysis:true,
+    costPerMetrics:[panelMetric('Session','سشن یکتانت'),panelMetric('KYC','KYC یکتانت'),panelMetric('Purchase','خرید یکتانت')],
+    theme:{accent:'#B06338',ink:'#713A1C',accent2:'#217357',accentSoft:'rgba(195,122,80,0.15)'}
+  };
+}
