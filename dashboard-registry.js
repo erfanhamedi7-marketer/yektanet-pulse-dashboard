@@ -91,7 +91,8 @@ function wallgoldAndTabdealProjects(){
         : {conversionCol:'Register',conversionLabel:'ثبت‌نام',cpaLabel:'هزینه به ازای ثبت‌نام'})},
     {...base,id:group+'-web',title:groupTitle+' — وب',partTitle:'وب',
       subtitle:'Yektanet - Web',refSheet:'Yektanet - Web',costSheet:'Yektanet - Web',
-      hideSegmentAnalysis:true,costPerMetrics:[metric('Session','سشن')]});
+      hideSegmentAnalysis:true,costPerMetrics:[metric('Session','سشن'),
+        ...(group==='wallgold' ? [metric('KYC (Panel)','KYC پنل')] : [])]});
     if(group==='tabdeal') pages.push({...base,id:'tabdeal-cpa',panelCpa:true,title:'تبدیل — اکشنی',partTitle:'اکشنی',
       subtitle:'Tabdeal - CPA Data — هزینه واقعی برابر مجموع Cost Panel و Cost OS است. سود از کسر هزینه واقعی از Cost به دست می‌آید.',
       refSheet:'Tabdeal - CPA Data',costSheet:'Tabdeal - CPA Data',

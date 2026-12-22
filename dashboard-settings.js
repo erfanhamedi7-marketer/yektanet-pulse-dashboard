@@ -110,6 +110,11 @@ function dashboardSettings(api) {
   function cards(p,cards,dates,joined){
     p.settingsCards=cards.map(c=>[c.metric?.id || c.label,c.label,!!c.metric]);
     const cfg=config(p), hidden=new Set(cfg.hiddenCards || []);
+    if(p.id==='wallgold-web' && joined?.length && joined.every(r=>!r.conversion)
+        && joined.some(r=>r.extras?.['KYC (Panel)']>0)){
+      const kyc=cards.find(c=>c.metric?.id==='conv');
+      if(kyc) kyc.sub='ستون KYC شیت در این بازه صفر است. آمار پنل جداست.';
+    }
     const visible=cards.filter(c=>!hidden.has(c.metric?.id || c.label));
     const columns=cfg.columns || [];
     const defs=parameters(p).filter(m=>m.source ? cfg.sourceCards?.includes(m.id) : !hidden.has(m.id));
@@ -214,13 +219,34 @@ function dashboardSettings(api) {
       item.nodes.forEach(n=>n.toggleAttribute('data-settings-hidden',hidden.has(item.key)));
     }
   }
+  // Remap saved settings in memory. Loading the page must never write shared preferences.
+  function wallgoldWebSettings(cfg){
+    if(!cfg) return cfg;
+    const field = key => {
+      if(!key?.startsWith('["Wallgold - Web",')) return key;
+      const [,col] = JSON.parse(key);
+      return keyOf('Yektanet - Web',col==='Medium' ? 'UTM Medium' : col);
+    };
+    const unique = keys => [...new Set(keys.map(field))];
+    const next = {...cfg};
+    for(const k of ['columns','sourceCards','tableParams']){
+      if(Array.isArray(cfg[k])) next[k]=unique(cfg[k]);
+    }
+    if(cfg.metrics) next.metrics=cfg.metrics.map(m=>({...m,left:field(m.left),right:field(m.right)}));
+    if(cfg.chart) next.chart=cfg.chart.map(id=>id.startsWith('source-')
+      ? 'source-'+encodeURIComponent(field(decodeURIComponent(id.slice(7)))) : id);
+    return next;
+  }
   async function load(user){
     owner=String(user).toLowerCase()==='e.hamedi';
     try{
       const response=await fetch('/api/store?prefix='+encodeURIComponent(prefix),{cache:'no-store'});
       if(!response.ok) throw Error();
       const {items}=await response.json();
-      for(const [key,entry] of Object.entries(items)) configs.set(key.slice(prefix.length),entry.value);
+      for(const [key,entry] of Object.entries(items)){
+        const id=key.slice(prefix.length);
+        configs.set(id,id==='wallgold-web' ? wallgoldWebSettings(entry.value) : entry.value);
+      }
     }catch{storageError='اتصال به شیت تنظیمات برقرار نشد. دسترسی و تنظیم STORE_SPREADSHEET_ID را بررسی و صفحه را تازه کنید.';}
     if(storageError){
       const status=el('div',owner ? storageError : 'تنظیمات مشترک بارگذاری نشد. پیش‌فرض اولیه نمایش داده می‌شود.'); status.className='settings-warning';

@@ -91,7 +91,7 @@ Yektanet) with **conversions** (installs, KYC, leads, purchases, sessions… fro
 
 Tabdeal CPA additionally uses panel-cpa.js in both engines. Only campaign-days with panel rows on UTM-covered dates contribute. Match UTM Content to publisher and the numeric UTM Term suffix to ad_id. The API limits the three detail tabs to required columns.
 
-Wallgold and Tabdeal use wallgoldAndTabdealProjects() in dashboard-registry.js. Both apps join Adtrace to Yektanet - App. Both web projects read only Yektanet - Web by Date and Campaign for all metrics including KYC and Session. Wallgold web ignores legacy source and conversion overrides in Dashboard Pages. Tabdeal CPA groups Tabdeal - CPA Data by UTM Campaign, sums Cost Panel and Cost OS as actual spend and takes billing directly from Cost. Keep both tab names in the catalogue for API access.
+Wallgold and Tabdeal use wallgoldAndTabdealProjects() in dashboard-registry.js. Both apps join Adtrace to Yektanet - App. Both web projects read only Yektanet - Web by Date and Campaign for all metrics including KYC and Session. Wallgold web displays KYC (Panel) separately and keeps KYC as the primary conversion even when zero. dashboard-settings.js remaps old Wallgold - Web fields in memory. Wallgold web ignores legacy source and conversion overrides in Dashboard Pages. Tabdeal CPA groups Tabdeal - CPA Data by UTM Campaign, sums Cost Panel and Cost OS as actual spend and takes billing directly from Cost. Keep both tab names in the catalogue for API access.
 
 ### Owner settings
 
