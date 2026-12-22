@@ -630,3 +630,5 @@ Each rendered dashboard, report and slide table or chart can export all matching
 Poolino uses poolinoProject() in both engines. Its single Yektanet tab supplies spend, Lead conversions and Session counts. Access uses the enabled Dashboard Pages row.
 
 Line uses lineProject() in both engines. Only Yektanet supplies data, grouped by Date and Campaign. Ignore legacy source overrides in the Line catalogue row. Session supplies sessions, KYC is the primary action and Purchase is a separate event. Slides map older session and KYC selections to the standard metrics.
+
+Serna uses sernaProject() for dashboard, weekly report and slides. Lead in Yektanet counts registrations.

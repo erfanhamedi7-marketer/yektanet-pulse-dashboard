@@ -131,3 +131,15 @@ function lineProject(){
     theme:{accent:'#B06338',ink:'#713A1C',accent2:'#217357',accentSoft:'rgba(195,122,80,0.15)'}
   };
 }
+
+function sernaProject(){
+  return {
+    id:'serna',title:'سرنا',subtitle:'Yektanet',logo:'/serna-logo.jpeg',
+    spreadsheetId:'1FSfR1C2Wi1_TzG0e7Je97x-4jwxOL283El1AeJJlYcM',
+    refSheet:'Yektanet',costSheet:'Yektanet',ownDateFilter:true,defaultRangeDays:30,
+    conversionCol:'Lead',conversionLabel:'ثبت‌نام',cpaLabel:'هزینه به ازای ثبت‌نام',
+    impressionsCol:'Impressions',clicksCol:'Clicks',hideSegmentAnalysis:true,
+    includeUnmatchedCost:true,
+    theme:{accent:'#047958',ink:'#052B24',accent2:'#B56013',accentSoft:'rgba(0,211,149,0.15)'}
+  };
+}
