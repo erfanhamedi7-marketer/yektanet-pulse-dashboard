@@ -62,12 +62,21 @@ const isQuota = err => {
 // download and parse; the front-end turns them back into objects. Rows with
 // nothing in them (pre-formatted blank lines at the bottom of a sheet) are
 // dropped here.
-function compact(values){
+const TABDEAL = '1SNohtXlz3KuD0HHdsuwL5D0FjVd8ACTKpPfO0GiKSdM';
+const TABDEAL_COLUMNS = new Map([
+  ['CPA - Total UTM',['Date','UTM Campaign','UTM Term','UTM Content','Register','KYC']],
+  ['CPA - Publishers',['date','campaign','publisher','cost']],
+  ['CPA - Items',['date','campaign','ad_id','ad_text','cost']]
+]);
+
+function compact(values, columns){
   if(!values || !values.length) return { headers: [], rows: [] };
-  const [headers, ...rows] = values;
+  const [source, ...rows] = values;
+  const indices = source.map((_,i)=>i).filter(i=>!columns || columns.includes(source[i]));
+  const headers = indices.map(i=>source[i]);
   const filled = rows
     .filter(row => row.some(v => v !== '' && v !== null && v !== undefined))
-    .map(row => headers.map((h, i) => row[i] !== undefined ? row[i] : ''));
+    .map(row => indices.map(i => row[i] !== undefined ? row[i] : ''));
   return { headers, rows: filled };
 }
 
@@ -120,7 +129,7 @@ async function readSheets(spreadsheetId, sheets){
       const response = await client.request({ url });
       const out = {};
       (response.data.valueRanges || []).forEach((vr, i) => { out[sheets[i]] = spreadsheetId === KIAVIN && sheets[i] === QUALITY
-        ? leadQuality(vr.values) : compact(vr.values); });
+        ? leadQuality(vr.values) : compact(vr.values, spreadsheetId === TABDEAL ? TABDEAL_COLUMNS.get(sheets[i]) : null); });
       return out;
     }catch(err){
       if(!isQuota(err) || attempt >= 2) throw err;
@@ -155,6 +164,9 @@ async function registeredSource(id, sheets) {
       const [page,enabled,,,,,book] = row;
       if (!page || !book || String(enabled).toLowerCase()==='false') continue;
       if (!sources.has(book)) sources.set(book,new Set(book === KIAVIN ? [QUALITY] : []));
+      if (page === 'tabdeal-cpa' && book === TABDEAL) {
+        for (const tab of TABDEAL_COLUMNS.keys()) sources.get(book).add(tab);
+      }
       for (const name of row.slice(7,9).filter(Boolean)) sources.get(book).add(name);
     }
     registryCache = {at:Date.now(),sources};

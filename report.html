@@ -13,6 +13,7 @@
 <script src="/auth.js"></script>
 <script src="/dashboard-settings.js"></script>
 <script src="/dashboard-registry.js"></script>
+<script src="/panel-cpa.js"></script>
 <link rel="stylesheet" href="/dashboard-settings.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
@@ -2975,6 +2976,7 @@ function renderSectionsShell(){
         <div class="deep-subtext" style="margin:16px 0 4px;font-weight:700;color:var(--text);">Creative</div>
         <div id="segmentCreative-${p.id}"></div>`}
       </div>`}
+      ${p.panelCpa ? '<div id="panelCpa-'+p.id+'"></div>' : ''}
       ${(p.dimensionTables||[]).length ? `
       <div class="card collapsible collapsed" id="dimCard-${p.id}">
         <div class="card-head">
@@ -4955,6 +4957,7 @@ function drawSection(project){
   });
 
   renderCampaignCpaTable(project, joined);
+  if(project.panelCpa) renderPanelCpa(project);
   renderDimensionTables(project);
   renderSessionsChart(project);
   renderSessionGaps(project);
@@ -4978,6 +4981,10 @@ function fetchSheetCached(spreadsheetId, sheet){
   return sheetCache[key];
 }
 
+const {loadPanelCpa,renderPanelCpa} = createPanelCpa({
+  fetchSheetCached,sectionRange,campaignFilter,todayStr,normDate,normCampaign,
+  cellText,toNumber,fmtNum,toInputDate,copyableName,escapeHtml
+});
 async function loadProject(project){
   // A weekly report counts every cost and every conversion, matched or not
   // (Erfan, 2 Nov): no day of spend is dropped for lack of a conversion row,
@@ -5044,6 +5051,7 @@ async function loadProject(project){
     if(project.refRowMap) refSheetRows.forEach((rows, i)=>{ refSheetRows[i] = rows.map(project.refRowMap); });
     // Dimension tabs are independent of the join, so they are fetched on their
     // own and kept beside it.
+    if(project.panelCpa) await loadPanelCpa(project);
     const dimTables = project.dimensionTables || [];
     const dimRows = await Promise.all(dimTables.map(d => read(d.sheet)));
     project.rawDims = dimTables.map((d, i) => normalizeDimensionRows(dimRows[i], d.dimCol, d.metricCol));
