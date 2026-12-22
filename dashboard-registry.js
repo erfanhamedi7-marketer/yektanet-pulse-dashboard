@@ -9,6 +9,8 @@ function pageFromRow(row,builtins) {
   const project = {...(base || {ownDateFilter:true,theme:{accent:'#217357',ink:'#19543F',accent2:'#CF781D',accentSoft:'rgba(33,115,87,0.15)'}}),
     id,title,group,groupTitle,partTitle,spreadsheetId};
   if (base?.tabTitle === base?.title) project.tabTitle = title;
+  // Older Line registry rows still override the built-in source and KYC column.
+  if (base?.id === 'line') return project;
   if (refSheet) project.refSheet = refSheet;
   if (costSheet) project.costSheet = costSheet;
   if (conversionCol) project.conversionCol = conversionCol;
@@ -118,17 +120,18 @@ function poolinoProject(){
 }
 
 function lineProject(){
-  const panelMetric = (col,label)=>({col,label,fromCost:true,campaignTable:true,countCard:true,noRate:true});
   return {
-    id:'line',title:'لاین',subtitle:'Looker × Yektanet',logo:'/line-logo.png',
+    id:'line',title:'لاین',subtitle:'Yektanet',logo:'/line-logo.png',
     spreadsheetId:'1o0u_q49MhuX1_LRs5U7jueeQ-NTOgiXQ0n54W0nORXM',
-    refSheet:'Looker',refCampaignCol:'Session campaign',
-    costSheet:'Yektanet',costCampaignCol:'UTM Campaign',
-    conversionCol:'keyEvents:kyc_popup',conversionLabel:'KYC لوکر',cpaLabel:'هزینه به ازای KYC لوکر',
-    showInstalls:true,installsCol:'Sessions',installsLabel:'سشن لوکر',
+    refSheet:'Yektanet',costSheet:'Yektanet',
+    conversionCol:'KYC',conversionLabel:'KYC یکتانت',cpaLabel:'هزینه به ازای KYC یکتانت',
+    installsCol:'Session',messageSessionCost:true,
     impressionsCol:'Impressions',clicksCol:'Clicks',includeUnmatchedCost:true,
     ownDateFilter:true,defaultRangeDays:30,hideSegmentAnalysis:true,
-    costPerMetrics:[panelMetric('Session','سشن یکتانت'),panelMetric('KYC','KYC یکتانت'),panelMetric('Purchase','خرید یکتانت')],
+    costPerMetrics:[
+      {col:'Session',label:'سشن یکتانت',campaignTable:true,countCard:true,noRate:true},
+      {col:'Purchase',label:'خرید یکتانت',campaignTable:true,countCard:true,noRate:true,inMessage:true}
+    ],
     theme:{accent:'#B06338',ink:'#713A1C',accent2:'#217357',accentSoft:'rgba(195,122,80,0.15)'}
   };
 }

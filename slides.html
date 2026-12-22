@@ -1553,8 +1553,34 @@ function loadCfg(R){
   if(!Array.isArray(cfg.slides) || !cfg.slides.length) cfg.slides = defaultSlides(R);
   syncBriefLayout(R,cfg);
   normalizeSlideTypes(cfg);
+  if(R.id === 'line') migrateLineMetrics(cfg);
   cfg.tpl = cfg.tpl || {};
   return cfg;
+}
+// Earlier Line templates selected panel tags as extra columns or used explicit tracker fields.
+function migrateLineMetrics(cfg){
+  const aliases = new Map();
+  for(const [tag, tracker, count, rate] of [['Session','Sessions','sessions','cps'],['KYC','keyEvents:kyc_popup','actions','cpa']]){
+    for(const key of [tag, tracker, 'sheet:' + encodeURIComponent(JSON.stringify(['Looker',tracker]))]){
+      aliases.set('x:' + key, count);
+      aliases.set('xc:' + key, rate);
+    }
+  }
+  const resolve = id => aliases.get(id) || id;
+  const unique = ids => [...new Set(ids.map(resolve))];
+  if(Array.isArray(cfg.enabledMetrics)) cfg.enabledMetrics = unique(cfg.enabledMetrics);
+  for(const s of [...(cfg.slides || []), ...(cfg.alternateSlides || [])]){
+    if(Array.isArray(s.metrics)) s.metrics = unique(s.metrics);
+  }
+  for(const f of cfg.formulas || []){
+    f.left = resolve(f.left);
+    f.right = resolve(f.right);
+  }
+  const oldLabel = label => /لوکر|looker|keyEvents:kyc_popup/i.test(label);
+  if(oldLabel(cfg.actionLabel)) cfg.actionLabel = '';
+  for(const [id,label] of Object.entries(cfg.metricLabels || {})){
+    if(oldLabel(label)) delete cfg.metricLabels[id];
+  }
 }
 function normalizeSlideTypes(cfg){
   for(const slides of [cfg.slides, cfg.alternateSlides]){
@@ -4808,6 +4834,7 @@ function wireSettings(R){
       S.cfg = Object.assign(defaultCfg(), c);
       syncBriefLayout(R,S.cfg);
       normalizeSlideTypes(S.cfg);
+      if(R.id === 'line') migrateLineMetrics(S.cfg);
       saveCfg(); rerender(); toast('قالب و تنظیمات وارد شد');
     }).catch(() => toast('این فایل قالب گزارش نیست'));
   });

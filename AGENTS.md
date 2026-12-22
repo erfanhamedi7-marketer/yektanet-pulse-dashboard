@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 15 Dec 2026.
+Last updated: 22 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -627,4 +627,4 @@ Each rendered dashboard, report and slide table or chart can export all matching
 
 Poolino uses poolinoProject() in both engines. Its single Yektanet tab supplies spend, Lead conversions and Session counts. Access uses the enabled Dashboard Pages row.
 
-Line uses lineProject() in both engines. Join Looker Session campaign to Yektanet UTM Campaign by date. The primary metric is keyEvents:kyc_popup from Looker. Keep all Yektanet panel tags separate.
+Line uses lineProject() in both engines. Only Yektanet supplies data, grouped by Date and Campaign. Ignore legacy source overrides in the Line catalogue row. Session supplies sessions, KYC is the primary action and Purchase is a separate event. Slides map older session and KYC selections to the standard metrics.
