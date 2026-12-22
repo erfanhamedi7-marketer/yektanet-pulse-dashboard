@@ -9,8 +9,8 @@ function pageFromRow(row,builtins) {
   const project = {...(base || {ownDateFilter:true,theme:{accent:'#217357',ink:'#19543F',accent2:'#CF781D',accentSoft:'rgba(33,115,87,0.15)'}}),
     id,title,group,groupTitle,partTitle,spreadsheetId};
   if (base?.tabTitle === base?.title) project.tabTitle = title;
-  // Older Line registry rows still override the built-in source and KYC column.
-  if (base?.id === 'line') return project;
+  // Keep legacy registry rows from overriding these single-tab KYC sources.
+  if (base?.id === 'line' || base?.id === 'wallgold-web') return project;
   if (refSheet) project.refSheet = refSheet;
   if (costSheet) project.costSheet = costSheet;
   if (conversionCol) project.conversionCol = conversionCol;
@@ -91,11 +91,7 @@ function wallgoldAndTabdealProjects(){
         : {conversionCol:'Register',conversionLabel:'ثبت‌نام',cpaLabel:'هزینه به ازای ثبت‌نام'})},
     {...base,id:group+'-web',title:groupTitle+' — وب',partTitle:'وب',
       subtitle:'Yektanet - Web',refSheet:'Yektanet - Web',costSheet:'Yektanet - Web',
-      hideSegmentAnalysis:true,costPerMetrics:[metric('Session','سشن')],
-      ...(group==='wallgold' && {
-        subtitle:'Wallgold - Web × Yektanet - Web',refSheet:'Wallgold - Web',refCampaignCol:'Medium',
-        costPerMetrics:[{...metric('Session','سشن'),fromCost:true}]
-      })});
+      hideSegmentAnalysis:true,costPerMetrics:[metric('Session','سشن')]});
     if(group==='tabdeal') pages.push({...base,id:'tabdeal-cpa',title:'تبدیل — اکشنی',partTitle:'اکشنی',
       subtitle:'Tabdeal - CPA Data — هزینه واقعی برابر مجموع Cost Panel و Cost OS است. سود از کسر هزینه واقعی از Cost به دست می‌آید.',
       refSheet:'Tabdeal - CPA Data',costSheet:'Tabdeal - CPA Data',
