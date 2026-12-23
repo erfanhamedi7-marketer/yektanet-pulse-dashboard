@@ -1852,7 +1852,7 @@ function normalizeRefRows(rows, conversionCol, installsCol, adgroupCol, creative
   creativeCol = creativeCol || 'Creative';
   return rows.map(r=>{
     const date = normDate(r['Date']);
-    const campaignRaw = r[campaignCol || 'Campaign'];
+    const campaignRaw = r[matchedCampaign] ?? r[campaignCol || 'Campaign'];
     const campaign = normCampaign(campaignRaw);
     if(!date || !campaign) return null;
     return {
@@ -1875,7 +1875,8 @@ function normalizeCostRows(rows, impressionsCol, clicksCol, diag, extraCols, cos
   costCol = costCol || 'Cost';   // Talaeen CPA reads "Panel Cost"
   return rows.map(r=>{
     const date = normDate(r['Date']);
-    const campaign = normCampaign(r[campaignCol]);
+    const campaignRaw = r[matchedCampaign] ?? r[campaignCol];
+    const campaign = normCampaign(campaignRaw);
     const cost = toNumber(r[costCol]);
     const rawCost = String(r[costCol]===undefined||r[costCol]===null ? '' : r[costCol]).trim();
     if(!date || !campaign){
@@ -1886,7 +1887,7 @@ function normalizeCostRows(rows, impressionsCol, clicksCol, diag, extraCols, cos
     }
     // Cell had something in it but we read 0 — an unsupported number format.
     if(diag && rawCost && !/^[0-]*$/.test(latinizeDigits(rawCost).replace(/\D/g,'')||'0') && cost===0) diag.unreadableCost++;
-    return {sourceRow:r, date, campaign, campaignLabel: cellText(r[campaignCol]),
+    return {sourceRow:r, date, campaign, campaignLabel: cellText(campaignRaw),
             // Only some Yektanet exports carry it (پویا - هدفمند, اپلیکیشن - کلیکی…);
             // the client message groups campaigns by it.
             type: cellText(r['Campaign Type']),
@@ -2075,7 +2076,7 @@ function campaignFilter(project){
 function readCampaignNames(project, rows){
   const counts = {}, labels = {};
   rows.forEach(r=>{
-    const c = normCampaign(r[project.refCampaignCol || 'Campaign']);
+    const c = normCampaign(r[matchedCampaign] ?? r[project.refCampaignCol || 'Campaign']);
     const label = cellText(r[project.campaignNameCol]);
     if(!c || !label) return;
     const n = normCampaign(label);
@@ -5503,14 +5504,10 @@ async function loadProject(project){
       refSheetRows.forEach((rows, i)=>{ refSheetRows[i] = rows.filter(project.rowFilter); });
       costRows = costRows.filter(project.rowFilter);
     }
-    if(project.prepareWebRows){
-      const {refs,costs} = project.prepareWebRows(refSheetRows[0],costRows,{todayStr,normDate,normCampaign,cellText});
-      refSheetRows[0] = refs;
-      costRows = costs;
-    }
     // refRowMap rewrites a conversion-sheet row before anything reads it
     // (Firouzeh's gold-affiliate rows: campaign from Session Medium).
     if(project.refRowMap) refSheetRows.forEach((rows, i)=>{ refSheetRows[i] = rows.map(project.refRowMap); });
+    ({refSheetRows,costRows} = preferences.matchRows(project,refSheetRows,costRows));
     // Dimension tabs are independent of the join, so they are fetched on their
     // own and kept beside it.
     if(project.panelCpa && !CORE_MODE) await loadPanelCpa(project);
@@ -5873,7 +5870,8 @@ function switchTab(tabId){
 const preferences = dashboardSettings({
   page: 'dashboard', filterSlots, projectState, setOwnPreset, applyOwnDateFilter, segSel, sectionRange, applySegFilter,
   campaignFilter, budgetNameFilter, budgetCampaignFilter, toNumber, fmtNum, escapeHtml,
-  updateSection, normCampaign, searchKey, localIso, fromInputDate, campaignNameOf
+  todayStr, normDate, cellText, loadProject, getCampaignOptionsSortedByCost, getCampaignNameOptions,
+  renderCampaignDropdown, toInputDate, updateSection, normCampaign, searchKey, localIso, fromInputDate, campaignNameOf
 });
 async function init(user){
   await loadDashboardPages(PROJECTS,ALL_PROJECTS);

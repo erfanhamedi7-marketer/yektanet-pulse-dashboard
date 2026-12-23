@@ -74,38 +74,33 @@ function taraBlackFridaySection(tara){
 
 // Resolve each event row once before the normal date/campaign aggregation.
 // A generic medium (e.g. push) can itself be another paid campaign.
-function prepareWallgoldWeb(refRows, costRows, {todayStr,normDate,normCampaign,cellText}){
+const matchedCampaign = Symbol('matchedCampaign');
+function campaignResolver(costRows, rule, {todayStr,normDate,normCampaign,cellText}){
   const names = new Map(), pairs = new Map(), daily = new Map();
   const today = todayStr();
   function record(map,key,name){
-    // Ambiguous UTM pairs cannot identify a campaign on their own.
-    if(!map.has(key) || map.get(key)===name) map.set(key,name);
-    else map.set(key,null);
+    if(!map.has(key)) map.set(key,name);
+    else if(map.get(key)!==name) map.set(key,null);
   }
   for(const r of costRows){
-    const date = normDate(r.Date), name = normCampaign(r.Campaign);
+    const date = normDate(r.Date), name = normCampaign(r[rule.cost]);
     if(!date || date>=today || !name) continue;
-    names.set(name,cellText(r.Campaign));
-    const campaign = normCampaign(r['UTM Campaign']), medium = normCampaign(r['UTM Medium']);
-    if(!campaign || !medium || campaign.includes(' + ') || medium.includes(' + ')) continue;
-    const pair = JSON.stringify([campaign,medium]);
+    names.set(name,cellText(r[rule.cost]));
+    if(!rule.pair1 || !rule.pair2) continue;
+    const a = normCampaign(r[rule.pair1]), b = normCampaign(r[rule.pair2]);
+    if(!a || !b || a.includes(' + ') || b.includes(' + ')) continue;
+    const pair = JSON.stringify([a,b]);
     record(pairs,pair,name);
     record(daily,date+pair,name);
   }
-  function resolve(r){
-    const campaign = normCampaign(r.Campaign), medium = normCampaign(r.Medium);
-    const pair = JSON.stringify([campaign,medium]), key = normDate(r.Date)+pair;
-    const match = daily.has(key) ? daily.get(key) : pairs.get(pair);
-    const known = names.get(match) || names.get(campaign) || names.get(medium);
-    if(known) return known;
-    // Keep unmatched rows visible, including historical tracking codes.
-    const label = campaign==='false' || /^\d+_\d+_\d+_yek_/.test(campaign)
-      ? cellText(r.Medium) || cellText(r.Campaign) : cellText(r.Campaign) || cellText(r.Medium);
-    return label || '(اقدام بدون کمپین)';
-  }
-  return {
-    refs: refRows.map(r=>({...r, matchedCampaign:resolve(r)})),
-    costs: costRows.map(r=>!cellText(r.Campaign) && r.Date ? {...r,Campaign:'(هزینه بدون کمپین)'} : r)
+  return function resolve(r){
+    const a = normCampaign(r[rule.first]), b = rule.second && normCampaign(r[rule.second]);
+    if(a && b && pairs.size){
+      const pair = JSON.stringify([a,b]), key = normDate(r.Date)+pair;
+      const match = daily.has(key) ? daily.get(key) : pairs.get(pair);
+      if(match) return names.get(match);
+    }
+    return names.get(a) || names.get(b);
   };
 }
 
@@ -131,7 +126,8 @@ function wallgoldAndTabdealProjects(){
       hideSegmentAnalysis:true,costPerMetrics:[metric('Session','سشن')],
       ...(group==='wallgold' && {
         subtitle:'Wallgold - Web × Yektanet - Web',refSheet:'Wallgold - Web',
-        prepareWebRows:prepareWallgoldWeb,refCampaignCol:'matchedCampaign',
+        campaignMatch:{first:'Campaign',second:'Medium',cost:'Campaign',
+          pair1:'UTM Campaign',pair2:'UTM Medium',keep:true},
         costPerMetrics:[{...metric('Session','سشن'),fromCost:true},
           {...metric('KYC (Panel)','KYC پنل'),fromCost:true},
           metric('Signups','ثبت‌نام'),metric('First Trades','اولین معامله')]

@@ -284,6 +284,43 @@ function dashboardSettings(api) {
     }
     return {campaigns,campaignNames:names};
   }
+  const matching = (p,cfg) => cfg?.campaignMatch === undefined ? p.campaignMatch : cfg.campaignMatch;
+  function matchRows(p,refSheetRows,costRows){
+    const rule=matching(p,config(p));
+    // Reloading from the cached sheets must also undo a previous override.
+    p.originalJoin ??= {includeUnmatchedCost:p.includeUnmatchedCost,
+      refCampaignsFromCost:p.refCampaignsFromCost,hideZeroConversionCampaigns:p.hideZeroConversionCampaigns};
+    Object.assign(p,p.originalJoin);
+    if(owner) p.matchSource={refSheetRows,costRows};
+    if(!rule) return {refSheetRows,costRows};
+    if(rule.keep) Object.assign(p,{includeUnmatchedCost:true,refCampaignsFromCost:false,hideZeroConversionCampaigns:false});
+    const resolve=campaignResolver(costRows,rule,api);
+    function label(r){
+      const known=resolve(r);
+      if(known) return known;
+      const first=api.cellText(r[rule.first]), second=rule.second && api.cellText(r[rule.second]);
+      // Historical Wallgold tracking codes use the medium as their display name.
+      if(p.id==='wallgold-web' && /^(false$|\d+_\d+_\d+_yek_)/i.test(first) && second) return second;
+      return first || second || api.cellText(r[p.refCampaignCol || 'Campaign']) || '(اقدام بدون کمپین)';
+    }
+    return {
+      refSheetRows:refSheetRows.map(rows=>rows.map(r=>({...r,[matchedCampaign]:label(r)}))),
+      costRows:costRows.map(r=>r.Date ? {...r,[matchedCampaign]:api.cellText(r[rule.cost]) ||
+        api.cellText(r[p.costCampaignCol || 'Campaign']) || '(هزینه بدون کمپین)'} : r)
+    };
+  }
+  async function rematch(p){
+    await api.loadProject(p);
+    if(p.error) throw Error(p.error);
+    p.campaignOptions=api.getCampaignOptionsSortedByCost(p);
+    if(p.campaignNameCol) p.campaignNameOptions=api.getCampaignNameOptions(p);
+    if(p.ownDateFilter) for(const key of ['ownFrom-','ownTo-']){
+      const input=document.getElementById(key+p.id);
+      input.disabled=!p.minDate;
+      input.min=p.minDate ? api.toInputDate(p.minDate) : '';
+      input.max=p.maxDate ? api.toInputDate(p.maxDate) : '';
+    }
+  }
   function editor(p){
     const cfg=config(p);
     const dialog=el('dialog'); dialog.className='settings-dialog'; dialog.dir='rtl';
@@ -315,6 +352,68 @@ function dashboardSettings(api) {
       return inputs;
     }
     const chosen=(map,checked=true)=>[...map].filter(([,i])=>i.checked===checked).map(([key])=>key);
+    let readMatch=()=>undefined;
+    if(p.matchSource){
+      const box=group('تطبیق کمپین‌ها');
+      const current=matching(p,cfg);
+      const toggle=(parent,title,checked)=>{
+        const input=el('input'); input.type='checkbox'; input.checked=!!checked;
+        return labeled(parent,title,input);
+      };
+      const enabled=toggle(box,'فعال‌سازی تطبیق کمپین‌ها',current);
+      const body=el('div'); box.append(body);
+      const refs=[...new Set([p.refSheet].flat().map(r=>r.sheet || r))];
+      const refCols=[...new Set(refs.flatMap(s=>p.sourceHeaders.get(s) || []).filter(Boolean))];
+      const costCols=[...new Set((p.sourceHeaders.get(p.costSheet)||[]).filter(Boolean))];
+      const find=(cols,name)=>cols.find(c=>api.normCampaign(c)===api.normCampaign(name)) || '';
+      function column(title,cols,value,optional=false){
+        const options=cols.map(c=>[c,c]);
+        if(optional) options.unshift(['','بدون انتخاب']);
+        const input=labeled(body,title,select(options,value));
+        input.dir='auto';
+        return input;
+      }
+      body.append(el('p','منبع اقدامات · '+refs.join('، ')));
+      const first=column('اولویت اول',refCols,current?.first ?? find(refCols,p.refCampaignCol || 'Campaign'));
+      const medium=find(refCols,'Medium') || find(refCols,'Session Medium') || find(refCols,'UTM Medium');
+      const second=column('اولویت دوم',refCols,current?.second ?? (medium===first.value?'':medium),true);
+      body.append(el('p','منبع هزینه · '+p.costSheet));
+      const cost=column('نام کمپین در هزینه',costCols,current?.cost ?? find(costCols,p.costCampaignCol || 'Campaign'));
+      const pair1=column('معادل اولویت اول در هزینه',costCols,current?.pair1 ?? '',true);
+      const pair2=column('معادل اولویت دوم در هزینه',costCols,current?.pair2 ?? '',true);
+      body.append(el('p','دو معادل اختیاری‌اند. اگر هر دو را انتخاب کنید، ابتدا جفت یکتا در همان روز و سپس در کل تاریخ بررسی می‌شود. در ادامه نام کمپین به ترتیب اولویت‌ها بررسی می‌شود. هر ردیف فقط یک‌بار حساب می‌شود.'));
+      const keep=toggle(body,'حفظ هزینه و اقدام‌های بدون تطبیق',current?.keep ?? !p.originalJoin.refCampaignsFromCost);
+      body.append(el('p','با حفظ ردیف‌های بدون تطبیق، اقدام‌های بدون هزینه و هزینه‌های بدون اقدام هم وارد گزارش می‌شوند. اگر این گزینه خاموش باشد، قواعد قبلی بخش اعمال می‌شوند. فیلترهای اختصاصی پروژه همچنان برقرارند.'));
+      if(p.originalJoin.refCampaignsFromCost) body.append(el('p','توجه کنید که حفظ ردیف‌های بدون تطبیق در این بخش می‌تواند ورودی ارگانیک و سایر شبکه‌ها را هم وارد گزارش کند.'));
+      const preview=el('p'); preview.className='match-preview'; preview.setAttribute('role','status'); body.append(preview);
+      readMatch=()=>enabled.checked ? {first:first.value,second:second.value,cost:cost.value,
+        pair1:pair1.value,pair2:pair2.value,keep:keep.checked} : null;
+      function refresh(){
+        const rule=readMatch();
+        body.hidden=!rule;
+        if(!rule) return '';
+        let problem='';
+        if(!rule.first || !rule.cost) problem='ستون اول و نام کمپین در هزینه را انتخاب کنید.';
+        else if(rule.first===rule.second) problem='اولویت‌های اول و دوم باید متفاوت باشند.';
+        else if((rule.pair1 || rule.pair2) && (!rule.second || !rule.pair1 || !rule.pair2 || rule.pair1===rule.pair2))
+          problem='برای تطبیق جفتی، اولویت دوم و دو ستون معادل متفاوت را انتخاب کنید یا هر دو معادل را خالی بگذارید.';
+        if(problem){preview.textContent=problem;return problem;}
+        const resolve=campaignResolver(p.matchSource.costRows,rule,api), today=api.todayStr();
+        let total=0, matched=0;
+        for(const rows of p.matchSource.refSheetRows) for(const row of rows){
+          const day=api.normDate(row.Date);
+          if(!day || day>=today) continue;
+          total++;
+          if(resolve(row)) matched++;
+        }
+        preview.textContent='پیش‌نمایش کل بازه تا دیروز، پیش از فیلترها · '+api.fmtNum(matched)+' ردیف با نام کمپین مشخص و '+api.fmtNum(total-matched)+' ردیف بدون تطبیق';
+        return '';
+      }
+      box.addEventListener('change',refresh);
+      box.addEventListener('toggle',()=>{if(box.open) refresh();});
+      body.hidden=!current;
+      readMatch.validate=refresh;
+    }
     const filters=group('فیلترهای پیش‌فرض'); filters.open=true;
     const preset=labeled(filters,'بازه‌ی زمانی',select(Object.entries(captions),cfg.preset || String(p.defaultRangeDays || 30)));
     const dateInput=(label,value)=>{
@@ -452,7 +551,9 @@ function dashboardSettings(api) {
       if(storageError) return;
       for(const b of footer.children) b.disabled=true;
       try{
+        const changed=JSON.stringify(matching(p,cfg) ?? null)!==JSON.stringify(matching(p,value) ?? null);
         await save(p,value);
+        if(changed) await rematch(p);
         const state=api.projectState[p.id];
         delete state.chartPicks;
         for(const slot of api.filterSlots(p)){
@@ -462,6 +563,7 @@ function dashboardSettings(api) {
           state[slot.stateKey]=kept.length ? new Set(kept) : 'ALL';
         }
         if(Array.isArray(value?.chart)) state.chartPicks=value.chart.slice();
+        if(changed) api.renderCampaignDropdown(p);
         if(p.ownDateFilter) applyDate(p); else api.updateSection(p);
         dialog.close();
       }catch(e){ msg.textContent=e.message; }
@@ -477,7 +579,9 @@ function dashboardSettings(api) {
         id:r.id,name:r.name.value.trim(),left:r.left.value,op:r.op.value,right:r.op.value?r.right.value:null
       }));
       if(formulas.some(m=>!m.name)){msg.textContent='نام شاخص را وارد کنید.';return;}
-      persist({preset:preset.value,range:preset.value==='Custom'?{from:from.value,to:to.value}:null,
+      const problem=readMatch.validate?.();
+      if(problem){msg.textContent=problem;msg.scrollIntoView({block:'nearest'});return;}
+      persist({campaignMatch:readMatch(),preset:preset.value,range:preset.value==='Custom'?{from:from.value,to:to.value}:null,
         filters:Object.fromEntries([...picks].map(([k,inputs])=>{
           const keys=chosen(inputs);
           return [k,keys.length===inputs.size ? [] : keys];
@@ -490,5 +594,5 @@ function dashboardSettings(api) {
     submit.disabled=reset.disabled=!!storageError;
     dialog.showModal();
   }
-  return {load,initialize,applyDate,layout,cards,campaignColumns};
+  return {load,matchRows,initialize,applyDate,layout,cards,campaignColumns};
 }

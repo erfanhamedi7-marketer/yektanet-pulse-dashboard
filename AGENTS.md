@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 22 Dec 2026.
+Last updated: 23 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -91,9 +91,11 @@ Yektanet) with **conversions** (installs, KYC, leads, purchases, sessions… fro
 
 Tabdeal CPA additionally uses panel-cpa.js in both engines. Only campaign-days with panel rows on UTM-covered dates contribute. Match UTM Content to publisher and the numeric UTM Term suffix to ad_id. The API limits the three detail tabs to required columns.
 
-Wallgold and Tabdeal use wallgoldAndTabdealProjects() in dashboard-registry.js. Both apps join Adtrace to Yektanet - App. Tabdeal web reads Yektanet - Web alone. Wallgold web takes KYC, Signups and First Trades from Wallgold - Web and spend, Session and KYC (Panel) from Yektanet - Web. Resolve one campaign per event row with prepareWallgoldWeb before aggregating by day and campaign. Prefer a unique UTM pair for that day, then a unique historical pair, then Campaign and Medium in that order. Keep unmatched rows. The API permits both tabs for the enabled Wallgold web page even with a legacy catalogue row. Saved action fields are mapped to Wallgold in memory. Tabdeal CPA groups Tabdeal - CPA Data by UTM Campaign, sums Cost Panel and Cost OS as actual spend and takes billing directly from Cost. Keep both tab names in the catalogue for API access.
+Wallgold and Tabdeal use wallgoldAndTabdealProjects() in dashboard-registry.js. Both apps join Adtrace to Yektanet - App. Tabdeal web reads Yektanet - Web alone. Wallgold web takes KYC, Signups and First Trades from Wallgold - Web and spend, Session and KYC (Panel) from Yektanet - Web. Resolve one campaign per event row with campaignResolver before aggregating by day and campaign. Prefer a unique UTM pair for that day, then a unique historical pair, then Campaign and Medium in that order. Keep unmatched rows. The API permits both tabs for the enabled Wallgold web page even with a legacy catalogue row. Saved action fields are mapped to Wallgold in memory. Tabdeal CPA groups Tabdeal - CPA Data by UTM Campaign, sums Cost Panel and Cost OS as actual spend and takes billing directly from Cost. Keep both tab names in the catalogue for API access.
 
 ### Owner settings
+
+The owner can configure تطبیق کمپین‌ها on sections using the standard campaign/day join. Dashboard and weekly preferences store campaignMatch separately. An absent value uses the built-in rule (enabled for Wallgold web), null disables it. Slides retain built-in rules. matchRows uses a Symbol to preserve original source fields, runs after refRowMap and before aggregation, and restores the original join flags when disabled. keep includes one-sided rows, including other trackers when refCampaignsFromCost normally applies. Explicit project filters remain in force. Budget and lead-quality sections have separate data paths.
 
 Kiavin (قیطران) has a dashboard-only کیفیت لید subtab attached by workbook ID when its catalogue entry is active. The sheet API aggregates Lead Quality by registration day, utm_campaign and utm_content before returning counts. Count each normalized phone once at its earliest registration, with any سفارش through yesterday counting as one conversion. Daily unique lead bars and the conversion percentage line (null on days without leads) share the same first-registration dates and filters as the tables. Never send names or phone numbers to the browser.
 
