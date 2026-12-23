@@ -5047,6 +5047,11 @@ async function loadProject(project){
       refSheetRows.forEach((rows, i)=>{ refSheetRows[i] = rows.filter(project.rowFilter); });
       costRows = costRows.filter(project.rowFilter);
     }
+    if(project.prepareWebRows){
+      const {refs,costs} = project.prepareWebRows(refSheetRows[0],costRows,{todayStr,normDate,normCampaign,cellText});
+      refSheetRows[0] = refs;
+      costRows = costs;
+    }
     // refRowMap rewrites a conversion-sheet row before anything reads it
     // (Firouzeh's gold-affiliate rows: campaign from Session Medium).
     if(project.refRowMap) refSheetRows.forEach((rows, i)=>{ refSheetRows[i] = rows.map(project.refRowMap); });

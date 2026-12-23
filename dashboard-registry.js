@@ -9,7 +9,7 @@ function pageFromRow(row,builtins) {
   const project = {...(base || {ownDateFilter:true,theme:{accent:'#217357',ink:'#19543F',accent2:'#CF781D',accentSoft:'rgba(33,115,87,0.15)'}}),
     id,title,group,groupTitle,partTitle,spreadsheetId};
   if (base?.tabTitle === base?.title) project.tabTitle = title;
-  // Keep legacy registry rows from overriding these single-tab KYC sources.
+  // Keep legacy registry rows from overriding these built-in KYC sources.
   if (base?.id === 'line' || base?.id === 'wallgold-web') return project;
   if (refSheet) project.refSheet = refSheet;
   if (costSheet) project.costSheet = costSheet;
@@ -72,6 +72,43 @@ function taraBlackFridaySection(tara){
   };
 }
 
+// Resolve each event row once before the normal date/campaign aggregation.
+// A generic medium (e.g. push) can itself be another paid campaign.
+function prepareWallgoldWeb(refRows, costRows, {todayStr,normDate,normCampaign,cellText}){
+  const names = new Map(), pairs = new Map(), daily = new Map();
+  const today = todayStr();
+  function record(map,key,name){
+    // Ambiguous UTM pairs cannot identify a campaign on their own.
+    if(!map.has(key) || map.get(key)===name) map.set(key,name);
+    else map.set(key,null);
+  }
+  for(const r of costRows){
+    const date = normDate(r.Date), name = normCampaign(r.Campaign);
+    if(!date || date>=today || !name) continue;
+    names.set(name,cellText(r.Campaign));
+    const campaign = normCampaign(r['UTM Campaign']), medium = normCampaign(r['UTM Medium']);
+    if(!campaign || !medium || campaign.includes(' + ') || medium.includes(' + ')) continue;
+    const pair = JSON.stringify([campaign,medium]);
+    record(pairs,pair,name);
+    record(daily,date+pair,name);
+  }
+  function resolve(r){
+    const campaign = normCampaign(r.Campaign), medium = normCampaign(r.Medium);
+    const pair = JSON.stringify([campaign,medium]), key = normDate(r.Date)+pair;
+    const match = daily.has(key) ? daily.get(key) : pairs.get(pair);
+    const known = names.get(match) || names.get(campaign) || names.get(medium);
+    if(known) return known;
+    // Keep unmatched rows visible, including historical tracking codes.
+    const label = campaign==='false' || /^\d+_\d+_\d+_yek_/.test(campaign)
+      ? cellText(r.Medium) || cellText(r.Campaign) : cellText(r.Campaign) || cellText(r.Medium);
+    return label || '(اقدام بدون کمپین)';
+  }
+  return {
+    refs: refRows.map(r=>({...r, matchedCampaign:resolve(r)})),
+    costs: costRows.map(r=>!cellText(r.Campaign) && r.Date ? {...r,Campaign:'(هزینه بدون کمپین)'} : r)
+  };
+}
+
 // Shared by the dashboard, weekly report and slide data engine.
 function wallgoldAndTabdealProjects(){
   const pages = [];
@@ -91,8 +128,14 @@ function wallgoldAndTabdealProjects(){
         : {conversionCol:'Register',conversionLabel:'ثبت‌نام',cpaLabel:'هزینه به ازای ثبت‌نام'})},
     {...base,id:group+'-web',title:groupTitle+' — وب',partTitle:'وب',
       subtitle:'Yektanet - Web',refSheet:'Yektanet - Web',costSheet:'Yektanet - Web',
-      hideSegmentAnalysis:true,costPerMetrics:[metric('Session','سشن'),
-        ...(group==='wallgold' ? [metric('KYC (Panel)','KYC پنل')] : [])]});
+      hideSegmentAnalysis:true,costPerMetrics:[metric('Session','سشن')],
+      ...(group==='wallgold' && {
+        subtitle:'Wallgold - Web × Yektanet - Web',refSheet:'Wallgold - Web',
+        prepareWebRows:prepareWallgoldWeb,refCampaignCol:'matchedCampaign',
+        costPerMetrics:[{...metric('Session','سشن'),fromCost:true},
+          {...metric('KYC (Panel)','KYC پنل'),fromCost:true},
+          metric('Signups','ثبت‌نام'),metric('First Trades','اولین معامله')]
+      })});
     if(group==='tabdeal') pages.push({...base,id:'tabdeal-cpa',panelCpa:true,title:'تبدیل — اکشنی',partTitle:'اکشنی',
       subtitle:'Tabdeal - CPA Data — هزینه واقعی برابر مجموع Cost Panel و Cost OS است. سود از کسر هزینه واقعی از Cost به دست می‌آید.',
       refSheet:'Tabdeal - CPA Data',costSheet:'Tabdeal - CPA Data',

@@ -223,9 +223,9 @@ function dashboardSettings(api) {
   function wallgoldWebSettings(cfg){
     if(!cfg) return cfg;
     const field = key => {
-      if(!key?.startsWith('["Wallgold - Web",')) return key;
+      if(!key?.startsWith('["Yektanet - Web",')) return key;
       const [,col] = JSON.parse(key);
-      return keyOf('Yektanet - Web',col==='Medium' ? 'UTM Medium' : col);
+      return ['KYC','Signups','First Trades'].includes(col) ? keyOf('Wallgold - Web',col) : key;
     };
     const unique = keys => [...new Set(keys.map(field))];
     const next = {...cfg};

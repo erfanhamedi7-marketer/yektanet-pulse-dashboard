@@ -62,6 +62,7 @@ const isQuota = err => {
 // download and parse; the front-end turns them back into objects. Rows with
 // nothing in them (pre-formatted blank lines at the bottom of a sheet) are
 // dropped here.
+const WALLGOLD = '1y3WSl-nQ8Jxyf3llin9vQ99OmoCNnU-3cKT50fhmTDQ';
 const TABDEAL = '1SNohtXlz3KuD0HHdsuwL5D0FjVd8ACTKpPfO0GiKSdM';
 const TABDEAL_COLUMNS = new Map([
   ['CPA - Total UTM',['Date','UTM Campaign','UTM Term','UTM Content','Register','KYC']],
@@ -164,6 +165,9 @@ async function registeredSource(id, sheets) {
       const [page,enabled,,,,,book] = row;
       if (!page || !book || String(enabled).toLowerCase()==='false') continue;
       if (!sources.has(book)) sources.set(book,new Set(book === KIAVIN ? [QUALITY] : []));
+      if (page === 'wallgold-web' && book === WALLGOLD) {
+        sources.get(book).add('Wallgold - Web').add('Yektanet - Web');
+      }
       if (page === 'tabdeal-cpa' && book === TABDEAL) {
         for (const tab of TABDEAL_COLUMNS.keys()) sources.get(book).add(tab);
       }
