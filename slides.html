@@ -1323,12 +1323,12 @@ function tabdealMedium(R, key){
   const {part, raw} = splitKey(R, key);
   const name = String(raw || '').toLowerCase();
   if(part.id === 'tabdeal-cpa'){
-    return /rubika|روبیکا/.test(name + ' ' + sheetType(R, key)) ? 'اکشنی - روبیکا' : 'اکشنی';
+    return /rubika|روبیکا/i.test(name + ' ' + sheetType(R, key)) ? 'اکشنی - روبیکا' : 'اکشنی';
   }
   if(part.id === 'tabdeal-app'){
-    return /winzy|وینزی|win-cpi/.test(name) ? 'win-cpi وینزی' : 'درون اپلیکیشن';
+    return name === 'win-cpi' ? 'وینزی' : 'درون اپلیکیشن';
   }
-  if(part.id === 'tabdeal-web' && /i-cpa-winzy/.test(name)) return 'وینزی:i-cpa-winzy';
+  if(part.id === 'tabdeal-web' && name === 'i-cpa-winzy') return 'وینزی';
   return null;
 }
 function mediumOf(R, key){
@@ -3785,7 +3785,11 @@ function renderSettings(R){
   const mediumRows = someBudget
     ? Array.from(new Map(allRows(R).filter(r => r.cname && r.date >= win.from && r.date <= win.to).map(r => [r.campaign, r.campaignLabel || r.raw])).entries())
     : [];
-  const medInput = key => `<input class="inp" list="mediumList" data-medium="${esc(key)}" value="${esc((cfg.mediums || {})[key] || '')}" placeholder="${esc(autoMedium(R, key))}" aria-label="نوع کمپین">`;
+  const medInput = key => {
+    const fixed = tabdealMedium(R, key);
+    if(fixed) return `<input class="inp" readonly value="${esc(fixed)}" aria-label="نوع کمپین" title="بر اساس پنل و کمپین تبدیل">`;
+    return `<input class="inp" list="mediumList" data-medium="${esc(key)}" value="${esc((cfg.mediums || {})[key] || '')}" placeholder="${esc(autoMedium(R, key))}" aria-label="نوع کمپین">`;
+  };
   const isBudgetKey = key => splitKey(R, key).part.kind === 'budget';
   // Campaign Names of the listed campaigns, each with its spend in the period;
   // ticking one ticks (or unticks) all its campaigns below.
@@ -4015,7 +4019,7 @@ function renderSettings(R){
     </section>
     <section class="card"><h3>${budgetOnly ? 'Campaign Nameها' : 'کمپین‌ها و نوع کمپین'} (کل گزارش)</h3>
       <p class="hint">گزارش فقط ${budgetOnly ? 'Campaign Nameهای' : 'کمپین‌های'} تیک‌خورده رو می‌شمره؛ هر اسلاید می‌تونه انتخاب خودش رو داشته باشه (پایین، تنظیمات همون اسلاید). لیست: کمپین‌هایی که تو این بازه دیتا دارن، به ترتیب هزینه.
-        «نوع کمپین» هر کمپین پیش‌فرض از ستون Campaign Type شیت (یا اسم کمپین) میاد و کم‌رنگ نوشته شده؛ برای عوض کردنش بنویس، خالی کنی برمی‌گرده به پیش‌فرض. همین تو اسلاید «کمپین‌های اجرا شده»، بُعد «مدیوم» جدول و نمودار، و ستون «نوع کمپین» جدول کمپین‌ها دیده می‌شه.</p>
+        ${R.parts.some(p => p.id.startsWith("tabdeal-")) ? "در تبدیل، نوع کمپین‌های اکشنی و اپ و کمپین i-cpa-winzy وب ثابت است. برای بقیه، " : ""}«نوع کمپین» هر کمپین پیش‌فرض از ستون Campaign Type شیت (یا اسم کمپین) میاد و کم‌رنگ نوشته شده؛ برای عوض کردنش بنویس، خالی کنی برمی‌گرده به پیش‌فرض. همین تو اسلاید «کمپین‌های اجرا شده»، بُعد «مدیوم» جدول و نمودار، و ستون «نوع کمپین» جدول کمپین‌ها دیده می‌شه.</p>
       <div class="row" style="margin-bottom:10px">
         <input class="search" id="campSearch" type="search" placeholder="جست‌وجو…" aria-label="جست‌وجوی کمپین" style="flex:1">
         <button type="button" class="btn sm" id="campAll">همه</button>

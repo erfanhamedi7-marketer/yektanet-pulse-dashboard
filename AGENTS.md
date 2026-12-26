@@ -637,4 +637,6 @@ Serna uses sernaProject() for dashboard, weekly report and slides. Lead in Yekta
 
 Azkivam has two grouped pages. App uses Adtrace Signup and Yektanet app costs. Web uses Yektanet Signup with Session and Lead shown separately. Looker Data is reserved for later configuration.
 
-Tabdeal slides label CPA campaigns «اکشنی» or «اکشنی - روبیکا», app campaigns «درون اپلیکیشن» or «win-cpi وینزی», and the web i-cpa-winzy campaign «وینزی:i-cpa-winzy». Other web labels follow the usual rules.
+Tabdeal slides label CPA campaigns «اکشنی» or «اکشنی - روبیکا», app campaigns «درون اپلیکیشن» or «وینزی» for win-cpi, and the web i-cpa-winzy campaign «وینزی». Other web labels follow the usual rules.
+
+Tabdeal fixed labels also appear in read-only campaign settings.
