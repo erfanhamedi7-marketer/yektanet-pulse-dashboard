@@ -1327,12 +1327,28 @@ function tabdealPanel(part){
   if(part.costSheet === 'Yektanet - Web' || /وب$/.test(title)) return 'web';
   return part.id.startsWith('tabdeal-') ? part.id.slice('tabdeal-'.length) : '';
 }
+// The billing sheet identifies Rubika even for opaque UTM names such as rpin.
+const tabdealMedia = new WeakMap();
+function tabdealCpaMedium(part, name){
+  const rows = part.rawCost;
+  if(!rows) return '';
+  if(!tabdealMedia.has(rows)){
+    const media = new Map();
+    for(const row of rows){
+      const medium = String(row.sourceRow?.Medium || '').trim();
+      if(medium) media.set(row.campaign, medium);
+    }
+    tabdealMedia.set(rows, media);
+  }
+  return tabdealMedia.get(rows).get(name) || '';
+}
 function tabdealMedium(R, key){
   const {part, raw} = splitKey(R, key);
   const panel = tabdealPanel(part);
   const name = String(raw || '').trim().toLowerCase();
   if(panel === 'cpa'){
-    return /rubika|روبیکا/i.test(name + ' ' + sheetType(R, key)) ? 'اکشنی - روبیکا' : 'اکشنی';
+    const medium = tabdealCpaMedium(part, name);
+    return /rubika|روبیکا/i.test(medium || name + ' ' + sheetType(R, key)) ? 'اکشنی - روبیکا' : 'اکشنی';
   }
   if(panel === 'app'){
     return name === 'win-cpi' ? 'وینزی' : 'درون اپلیکیشن';

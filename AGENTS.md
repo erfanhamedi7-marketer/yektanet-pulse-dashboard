@@ -646,3 +646,5 @@ Tabdeal slide settings and grouping resolve the panel from the source sheet or s
 Tabdeal web slides exclude campaigns with zero total spend independently per effective period. Keep zero-cost days for campaigns with spend.
 
 In slide core mode only, tabdeal-cpa normalizes spend from Cost on Tabdeal - CPA Data, including campaign picker totals. Keep Real Cost as a source metric.
+
+Tabdeal CPA slides classify campaigns by Medium in Tabdeal - CPA Data. Only fall back to name/type when Medium is absent.
