@@ -185,11 +185,11 @@ function sernaProject(){
 }
 
 function azkivamProjects(){
-  const base={group:'azkivam',groupTitle:'ازکی وام',spreadsheetId:'1fwSt6REkBos43znlHyUKupc3C5uKniX_ivOyn8ElaB0',
+  const base={logo:'/azkivam-logo.png',logoWide:true,group:'azkivam',groupTitle:'ازکی وام',spreadsheetId:'1fwSt6REkBos43znlHyUKupc3C5uKniX_ivOyn8ElaB0',
     ownDateFilter:true,defaultRangeDays:30,includeUnmatchedCost:true,
     impressionsCol:'Impressions',clicksCol:'Clicks',conversionCol:'Signup',
     conversionLabel:'ثبت‌نام',cpaLabel:'هزینه به ازای ثبت‌نام',
-    theme:{accent:'#047958',ink:'#07533E',accent2:'#3273BD',accentSoft:'rgba(4,121,88,0.15)'}};
+    theme:{accent:'#4D40FE',ink:'#30269C',accent2:'#796CFF',accentSoft:'rgba(77,64,254,0.15)'}};
   return [
     {...base,id:'azkivam-app',title:'ازکی وام — اپ',partTitle:'اپ',refSheet:'Adtrace',
       costSheet:'Yektanet - App',showInstalls:true,installsCol:'Installs',installsLabel:'نصب',
