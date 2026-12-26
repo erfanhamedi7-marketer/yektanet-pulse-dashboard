@@ -640,3 +640,5 @@ Azkivam has two grouped pages. App uses Adtrace Signup and Yektanet app costs. W
 Tabdeal slides label CPA campaigns «اکشنی» or «اکشنی - روبیکا», app campaigns «درون اپلیکیشن» or «وینزی» for win-cpi, and the web i-cpa-winzy campaign «وینزی». Other web labels follow the usual rules.
 
 Tabdeal fixed labels also appear in read-only campaign settings.
+
+Tabdeal slide settings and grouping resolve the panel from the source sheet or section title as well as the built-in ID.

@@ -1319,16 +1319,25 @@ function autoMedium(R, key){
   return (t && core.campaignTypeGroup(t)) || guessMedium(raw) || 'سایر';
 }
 // Tabdeal's slide report uses panel-specific campaign labels.
+function tabdealPanel(part){
+  const title = String(part.title || '').trim();
+  if(part.group !== 'tabdeal' && !part.id.startsWith('tabdeal-') && !/^تبدیل\s*[—–-]/.test(title)) return '';
+  if(part.panelCpa || part.costSheet === 'Tabdeal - CPA Data' || /اکشنی$/.test(title)) return 'cpa';
+  if(part.costSheet === 'Yektanet - App' || /اپ$/.test(title)) return 'app';
+  if(part.costSheet === 'Yektanet - Web' || /وب$/.test(title)) return 'web';
+  return part.id.startsWith('tabdeal-') ? part.id.slice('tabdeal-'.length) : '';
+}
 function tabdealMedium(R, key){
   const {part, raw} = splitKey(R, key);
-  const name = String(raw || '').toLowerCase();
-  if(part.id === 'tabdeal-cpa'){
+  const panel = tabdealPanel(part);
+  const name = String(raw || '').trim().toLowerCase();
+  if(panel === 'cpa'){
     return /rubika|روبیکا/i.test(name + ' ' + sheetType(R, key)) ? 'اکشنی - روبیکا' : 'اکشنی';
   }
-  if(part.id === 'tabdeal-app'){
+  if(panel === 'app'){
     return name === 'win-cpi' ? 'وینزی' : 'درون اپلیکیشن';
   }
-  if(part.id === 'tabdeal-web' && name === 'i-cpa-winzy') return 'وینزی';
+  if(panel === 'web' && name === 'i-cpa-winzy') return 'وینزی';
   return null;
 }
 function mediumOf(R, key){
@@ -3787,7 +3796,7 @@ function renderSettings(R){
     : [];
   const medInput = key => {
     const fixed = tabdealMedium(R, key);
-    if(fixed) return `<input class="inp" readonly value="${esc(fixed)}" aria-label="نوع کمپین" title="بر اساس پنل و کمپین تبدیل">`;
+    if(fixed) return `<input class="inp" readonly style="font-weight:700;color:var(--ink)" value="${esc(fixed)}" aria-label="نوع کمپین" title="بر اساس پنل و کمپین تبدیل">`;
     return `<input class="inp" list="mediumList" data-medium="${esc(key)}" value="${esc((cfg.mediums || {})[key] || '')}" placeholder="${esc(autoMedium(R, key))}" aria-label="نوع کمپین">`;
   };
   const isBudgetKey = key => splitKey(R, key).part.kind === 'budget';
@@ -4019,7 +4028,7 @@ function renderSettings(R){
     </section>
     <section class="card"><h3>${budgetOnly ? 'Campaign Nameها' : 'کمپین‌ها و نوع کمپین'} (کل گزارش)</h3>
       <p class="hint">گزارش فقط ${budgetOnly ? 'Campaign Nameهای' : 'کمپین‌های'} تیک‌خورده رو می‌شمره؛ هر اسلاید می‌تونه انتخاب خودش رو داشته باشه (پایین، تنظیمات همون اسلاید). لیست: کمپین‌هایی که تو این بازه دیتا دارن، به ترتیب هزینه.
-        ${R.parts.some(p => p.id.startsWith("tabdeal-")) ? "در تبدیل، نوع کمپین‌های اکشنی و اپ و کمپین i-cpa-winzy وب ثابت است. برای بقیه، " : ""}«نوع کمپین» هر کمپین پیش‌فرض از ستون Campaign Type شیت (یا اسم کمپین) میاد و کم‌رنگ نوشته شده؛ برای عوض کردنش بنویس، خالی کنی برمی‌گرده به پیش‌فرض. همین تو اسلاید «کمپین‌های اجرا شده»، بُعد «مدیوم» جدول و نمودار، و ستون «نوع کمپین» جدول کمپین‌ها دیده می‌شه.</p>
+        ${R.parts.some(tabdealPanel) ? "در تبدیل، نوع کمپین‌های اکشنی و اپ و کمپین i-cpa-winzy وب ثابت است. برای بقیه، " : ""}«نوع کمپین» هر کمپین پیش‌فرض از ستون Campaign Type شیت (یا اسم کمپین) میاد و کم‌رنگ نوشته شده؛ برای عوض کردنش بنویس، خالی کنی برمی‌گرده به پیش‌فرض. همین تو اسلاید «کمپین‌های اجرا شده»، بُعد «مدیوم» جدول و نمودار، و ستون «نوع کمپین» جدول کمپین‌ها دیده می‌شه.</p>
       <div class="row" style="margin-bottom:10px">
         <input class="search" id="campSearch" type="search" placeholder="جست‌وجو…" aria-label="جست‌وجوی کمپین" style="flex:1">
         <button type="button" class="btn sm" id="campAll">همه</button>
