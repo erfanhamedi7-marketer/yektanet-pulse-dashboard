@@ -1318,8 +1318,21 @@ function autoMedium(R, key){
   const t = ownType || inherited?.types?.[raw] || sheetType(R, key);
   return (t && core.campaignTypeGroup(t)) || guessMedium(raw) || 'سایر';
 }
+// Tabdeal's slide report uses panel-specific campaign labels.
+function tabdealMedium(R, key){
+  const {part, raw} = splitKey(R, key);
+  const name = String(raw || '').toLowerCase();
+  if(part.id === 'tabdeal-cpa'){
+    return /rubika|روبیکا/.test(name + ' ' + sheetType(R, key)) ? 'اکشنی - روبیکا' : 'اکشنی';
+  }
+  if(part.id === 'tabdeal-app'){
+    return /winzy|وینزی|win-cpi/.test(name) ? 'win-cpi وینزی' : 'درون اپلیکیشن';
+  }
+  if(part.id === 'tabdeal-web' && /i-cpa-winzy/.test(name)) return 'وینزی:i-cpa-winzy';
+  return null;
+}
 function mediumOf(R, key){
-  return (S.cfg.mediums && S.cfg.mediums[key]) || autoMedium(R, key);
+  return tabdealMedium(R, key) || (S.cfg.mediums && S.cfg.mediums[key]) || autoMedium(R, key);
 }
 // The sheet's own Campaign Type ("پوش - کلیکی"), where there is one.
 // One «نوع کمپین» per campaign: the value typed in the settings (cfg.mediums)

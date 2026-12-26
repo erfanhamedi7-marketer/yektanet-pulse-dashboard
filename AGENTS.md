@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 23 Dec 2026.
+Last updated: 26 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -636,3 +636,5 @@ Line uses lineProject() in both engines. Only Yektanet supplies data, grouped by
 Serna uses sernaProject() for dashboard, weekly report and slides. Lead in Yektanet counts registrations.
 
 Azkivam has two grouped pages. App uses Adtrace Signup and Yektanet app costs. Web uses Yektanet Signup with Session and Lead shown separately. Looker Data is reserved for later configuration.
+
+Tabdeal slides label CPA campaigns «اکشنی» or «اکشنی - روبیکا», app campaigns «درون اپلیکیشن» or «win-cpi وینزی», and the web i-cpa-winzy campaign «وینزی:i-cpa-winzy». Other web labels follow the usual rules.
