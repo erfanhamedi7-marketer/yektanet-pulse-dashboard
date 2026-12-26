@@ -1722,6 +1722,16 @@ function resolvePeriod(R, per){
 function excludedIn(per, win){
   return win ? (per && per.exclude || []).filter(d => d >= win.from && d <= win.to).sort() : [];
 }
+// Keep all days of a campaign with spend, including zero-cost conversion days.
+function tabdealWebFilter(R, rows){
+  const web = new Set(R.parts.filter(p => tabdealPanel(p) === 'web').map(p => p.id));
+  if(!web.size) return () => true;
+  const spend = new Map();
+  for(const r of rows){
+    if(web.has(r.part)) spend.set(r.campaign, (spend.get(r.campaign) || 0) + (r.cost || 0));
+  }
+  return r => !web.has(r.part ?? splitKey(R,r.campaign).part.id) || !!spend.get(r.campaign);
+}
 function computeData(R, sel, only, per){
   per = per || S.cfg.period;
   const win = resolvePeriod(R, per);
@@ -1747,17 +1757,21 @@ function computeData(R, sel, only, per){
     const from = override.from || win.from, to = override.to || win.to;
     return from <= to ? {from, to} : {from:to, to:from};
   };
-  const includesCurrent = r => {
+  const inPeriod = r => {
     const w = campaignWin(r);
     const end = r.end || r.date;
     return r.date >= w.from && end <= w.to && (periodOf(r) || !excluded.some(d => d >= r.date && d <= end));
   };
-  const rows = sourceRows.filter(includesCurrent);
-  const prevRows = sourceRows.filter(r => {
+  const current = sourceRows.filter(inPeriod);
+  const keep = tabdealWebFilter(R, current);
+  const includesCurrent = r => inPeriod(r) && keep(r);
+  const rows = current.filter(keep);
+  const previous = sourceRows.filter(r => {
     const w = campaignWin(r), n = daysBetween(w.from, w.to);
     const from = addDays(w.from, -n), to = addDays(w.from, -1);
     return r.date >= from && r.date <= to && (periodOf(r) ? true : !skipPrev.has(r.date));
   });
+  const prevRows = previous.filter(tabdealWebFilter(R, previous));
   return {win, prev, days, rows, prevRows, excluded, includesCurrent, t:totals(rows), pt:prevRows.length ? totals(prevRows) : null};
 }
 // A slide of a merged report may show only some of its parts (Arzplus web
@@ -3784,7 +3798,19 @@ function renderSettings(R){
   const per = cfg.period || {preset:'lastWeek'};
   const win = d.win || {from:R.minDate, to:R.maxDate};
   const sel = campaignSelection(R);
-  const opts = campaignOptions(R, win);
+  const webParts = R.parts.filter(p => tabdealPanel(p) === 'web');
+  const webCosts = new Map();
+  if(webParts.length){
+    const ids = webParts.map(p => p.id);
+    const candidates = sel === 'ALL' ? d.rows : computeData(R, 'ALL', ids, per).rows;
+    for(const r of candidates) if(ids.includes(r.part)) webCosts.set(r.campaign, (webCosts.get(r.campaign) || 0) + r.cost);
+  }
+  const opts = campaignOptions(R, win).filter(o => {
+    if(!webParts.includes(o.part)) return true;
+    o.cost = webCosts.get(o.key) || 0;
+    o.active = !!o.cost;
+    return o.active;
+  });
   const shown = opts.filter(o => o.active || (sel !== 'ALL' && sel.has(o.key)));
   const mediumNames = Array.from(new Set(['درون‌اپلیکیشنی', 'پویا', 'همسان', 'ویدیویی', 'بنری', 'پوش', 'پیامکی', 'پیام روبیکا', 'کافه بازار', 'سایر',
     ...R.parts.flatMap(p => Object.values(core.campaignTypes(p)).map(t => core.campaignTypeGroup(t))), ...Object.values(cfg.mediums || {})].filter(Boolean)));
@@ -4051,7 +4077,7 @@ function renderSettings(R){
     <section class="card"><h3>گروه‌های کمپین</h3><p class="hint">چند کمپین رو با یه اسم گروه کن. هر گروه تو فیلتر کمپین کل گزارش و هر اسلاید یه تیک می‌شه (همه‌ی کمپین‌هاش با هم)، و تو جدول و نمودار بُعد «گروه کمپین» رو می‌سازه. لیست هر گروه: کمپین‌هایی که این بازه دیتا دارن، به‌علاوه‌ی عضوهای گروه.</p>
       ${campaignGroups().map((g, gi) => {
         const members = new Set(g.campaigns || []);
-        const list = campaignOptions(R, win).filter(o => o.active || members.has(o.key));
+        const list = opts.filter(o => o.active || members.has(o.key));
         return `<details class="slide-set" id="grp-${esc(g.id)}" ${S.focusGroup === g.id ? 'open' : ''}>
           <summary><span class="num">${fa(gi + 1)}</span><span class="t">${esc(g.name || ('گروه ' + fa(gi + 1)))}<span class="ty">${fa(members.size)} کمپین${groupPeriodLabel(g)}</span></span></summary>
           <div class="body">
