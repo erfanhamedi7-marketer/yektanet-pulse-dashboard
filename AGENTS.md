@@ -644,3 +644,5 @@ Tabdeal fixed labels also appear in read-only campaign settings.
 Tabdeal slide settings and grouping resolve the panel from the source sheet or section title as well as the built-in ID.
 
 Tabdeal web slides exclude campaigns with zero total spend independently per effective period. Keep zero-cost days for campaigns with spend.
+
+In slide core mode only, tabdeal-cpa normalizes spend from Cost on Tabdeal - CPA Data, including campaign picker totals. Keep Real Cost as a source metric.
