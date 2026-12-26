@@ -5050,13 +5050,18 @@ function messageLines(t, has){
   return lines;
 }
 // Yektanet's campaign types folded into the groups the client knows.
+function campaignPrefixType(key){
+  const match = /^(install|i|inap|p|bd|vid)-/.exec(normCampaign(key));
+  if(!match) return null;
+  return ({p:'پویا', bd:'بیلبورد دیجیتال', vid:'ویدئویی'})[match[1]] || 'درون‌اپلیکیشنی';
+}
 function campaignTypeGroup(type){
   const t = String(type || '');
   if(!t) return null;
   if(/اپلیکیشن/.test(t)) return 'درون‌اپلیکیشنی';
   if(/پویا|native/i.test(t)) return 'پویا';
   if(/همسان/.test(t)) return 'همسان';
-  if(/ویدیو/.test(t)) return 'ویدیویی';
+  if(/ویدیو|ویدئو/.test(t)) return 'ویدئویی';
   if(/پوش/.test(t)) return 'پوش';
   if(/پیامک/.test(t)) return 'پیامکی';
   if(/روبیکا/.test(t)) return 'پیام روبیکا';
@@ -5093,7 +5098,7 @@ function buildClientMessage(project){
   const types = byName ? null : campaignTypes(project);
   const byGroup = {};
   rows.forEach(r => {
-    const g = byName ? r.campaignName : campaignTypeGroup(types[r.campaign]);
+    const g = byName ? r.campaignName : campaignPrefixType(r.campaign) || campaignTypeGroup(types[r.campaign]);
     if(g) (byGroup[g] = byGroup[g] || []).push(r);
   });
   const groups = Object.entries(byGroup).map(([name, list]) => ({name, t: messageTotals(list)}))
@@ -5931,7 +5936,7 @@ async function init(user){
 // draws the dashboard.
 if(CORE_MODE){
   window.dashCore = {PROJECTS, BRANDS, projectState, loadProject, messageRows, messageFields, messageSpec,
-                     campaignTypes, campaignTypeGroup, lastWeekWithin, yesterdayWithin, weekStartFor,
+                     campaignTypes, campaignPrefixType, campaignTypeGroup, lastWeekWithin, yesterdayWithin, weekStartFor,
                      localIso, toInputDate, fromInputDate, todayStr, normCampaign, campaignNameOf,
                      fetchSheetData, normDate, toNumber};
 }else{

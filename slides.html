@@ -1291,11 +1291,11 @@ function mainAction(ok){
 }
 const EFF_OF = {actions:'cpa', installs:'cpi', sessions:'cps', clicks:'ctr'};
 
-// Yektanet's Campaign Type when the sheet has it; otherwise a guess from the
+// Explicit prefixes precede the sheet type, followed by a guess from the
 // campaign's name; a medium set by hand in the settings wins over both.
 const MEDIUM_GUESS = [
   [/(^|[-_\s])(inapp|inap|in-app)/, 'درون‌اپلیکیشنی'], [/push/, 'پوش'], [/sms|پیامک/, 'پیامکی'],
-  [/rubika|روبیکا/, 'پیام روبیکا'], [/(^|[-_\s])(vid|video)/, 'ویدیویی'], [/bnr|banner|بنر/, 'بنری'],
+  [/rubika|روبیکا/, 'پیام روبیکا'], [/(^|[-_\s])(vid|video)/, 'ویدئویی'], [/bnr|banner|بنر/, 'بنری'],
   [/native|ntv|پویا/, 'پویا'], [/(^|[-_\s])(cafe|cb)([-_\s]|$)|bazaar/, 'کافه بازار'], [/hamsan|همسان/, 'همسان']
 ];
 function guessMedium(key){
@@ -1308,7 +1308,7 @@ function guessMedium(key){
 function sheetType(R, key){
   const {part, raw} = splitKey(R, key);
   const source = R.campaignTypeSources?.get(part.campaignTypeSource);
-  return core.campaignTypes(part)[raw] || (source?.part._loaded && core.campaignTypes(source.part)[raw]) || '';
+  return core.campaignPrefixType(raw) || core.campaignTypes(part)[raw] || (source?.part._loaded && core.campaignTypes(source.part)[raw]) || '';
 }
 function autoMedium(R, key){
   const {part, raw} = splitKey(R, key);
@@ -3828,7 +3828,7 @@ function renderSettings(R){
     return o.active;
   });
   const shown = opts.filter(o => o.active || (sel !== 'ALL' && sel.has(o.key)));
-  const mediumNames = Array.from(new Set(['درون‌اپلیکیشنی', 'پویا', 'همسان', 'ویدیویی', 'بنری', 'پوش', 'پیامکی', 'پیام روبیکا', 'کافه بازار', 'سایر',
+  const mediumNames = Array.from(new Set(['درون‌اپلیکیشنی', 'پویا', 'همسان', 'ویدئویی', 'بیلبورد دیجیتال', 'بنری', 'پوش', 'پیامکی', 'پیام روبیکا', 'کافه بازار', 'سایر',
     ...R.parts.flatMap(p => Object.values(core.campaignTypes(p)).map(t => core.campaignTypeGroup(t))), ...Object.values(cfg.mediums || {})].filter(Boolean)));
   const budgetOnly = R.parts.every(p => p.kind === 'budget');
   const someBudget = anyBudget(R);

@@ -648,3 +648,6 @@ Tabdeal web slides exclude campaigns with zero total spend independently per eff
 In slide core mode only, tabdeal-cpa normalizes spend from Cost on Tabdeal - CPA Data, including campaign picker totals. Keep Real Cost as a source metric.
 
 Tabdeal CPA slides classify campaigns by Medium in Tabdeal - CPA Data. Only fall back to name/type when Medium is absent.
+
+
+Campaign type: campaignPrefixType in index.html precedes sheet types in messages and slides. Keep manual overrides.
