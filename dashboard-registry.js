@@ -183,3 +183,21 @@ function sernaProject(){
     theme:{accent:'#047958',ink:'#052B24',accent2:'#B56013',accentSoft:'rgba(0,211,149,0.15)'}
   };
 }
+
+function azkivamProjects(){
+  const base={group:'azkivam',groupTitle:'ازکی وام',spreadsheetId:'1fwSt6REkBos43znlHyUKupc3C5uKniX_ivOyn8ElaB0',
+    ownDateFilter:true,defaultRangeDays:30,includeUnmatchedCost:true,
+    impressionsCol:'Impressions',clicksCol:'Clicks',conversionCol:'Signup',
+    conversionLabel:'ثبت‌نام',cpaLabel:'هزینه به ازای ثبت‌نام',
+    theme:{accent:'#047958',ink:'#07533E',accent2:'#3273BD',accentSoft:'rgba(4,121,88,0.15)'}};
+  return [
+    {...base,id:'azkivam-app',title:'ازکی وام — اپ',partTitle:'اپ',refSheet:'Adtrace',
+      costSheet:'Yektanet - App',showInstalls:true,installsCol:'Installs',installsLabel:'نصب',
+      costPerMetrics:[{col:'General Info',label:'اطلاعات عمومی',campaignTable:true,countCard:true,noRate:true},
+      {col:'Credit Increased',label:'افزایش اعتبار',campaignTable:true,countCard:true,noRate:true}]},
+    {...base,id:'azkivam-web',title:'ازکی وام — وب',partTitle:'وب',refSheet:'Yektanet - Web',
+      costSheet:'Yektanet - Web',hideSegmentAnalysis:true,
+      costPerMetrics:[{col:'Session',label:'سشن',campaignTable:true,countCard:true,noRate:true},
+      {col:'Lead',label:'لید',campaignTable:true,countCard:true,noRate:true}]}
+  ];
+}

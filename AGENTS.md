@@ -634,3 +634,5 @@ Poolino uses poolinoProject() in both engines. Its single Yektanet tab supplies 
 Line uses lineProject() in both engines. Only Yektanet supplies data, grouped by Date and Campaign. Ignore legacy source overrides in the Line catalogue row. Session supplies sessions, KYC is the primary action and Purchase is a separate event. Slides map older session and KYC selections to the standard metrics.
 
 Serna uses sernaProject() for dashboard, weekly report and slides. Lead in Yektanet counts registrations.
+
+Azkivam has two grouped pages. App uses Adtrace Signup and Yektanet app costs. Web uses Yektanet Signup with Session and Lead shown separately. Looker Data is reserved for later configuration.
