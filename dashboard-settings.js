@@ -284,7 +284,11 @@ function dashboardSettings(api) {
     }
     return {campaigns,campaignNames:names};
   }
-  const matching = (p,cfg) => cfg?.campaignMatch === undefined ? p.campaignMatch : cfg.campaignMatch;
+  function matching(p,cfg){
+    // Older Line settings can disable the second column or prioritize a UTM pair.
+    if(p.id==='line' && !cfg?.lineDirectMatchVersion) return p.campaignMatch;
+    return cfg?.campaignMatch === undefined ? p.campaignMatch : cfg.campaignMatch;
+  }
   function matchRows(p,refSheetRows,costRows){
     const rule=matching(p,config(p));
     // Reloading from the cached sheets must also undo a previous override.
@@ -581,7 +585,7 @@ function dashboardSettings(api) {
       if(formulas.some(m=>!m.name)){msg.textContent='نام شاخص را وارد کنید.';return;}
       const problem=readMatch.validate?.();
       if(problem){msg.textContent=problem;msg.scrollIntoView({block:'nearest'});return;}
-      persist({campaignMatch:readMatch(),preset:preset.value,range:preset.value==='Custom'?{from:from.value,to:to.value}:null,
+      persist({...(p.id==='line' && {lineDirectMatchVersion:1}),campaignMatch:readMatch(),preset:preset.value,range:preset.value==='Custom'?{from:from.value,to:to.value}:null,
         filters:Object.fromEntries([...picks].map(([k,inputs])=>{
           const keys=chosen(inputs);
           return [k,keys.length===inputs.size ? [] : keys];

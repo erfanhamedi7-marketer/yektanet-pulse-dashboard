@@ -163,7 +163,7 @@ function lineProject(){
     id:'line',title:'لاین',subtitle:'Looker × Yektanet',logo:'/line-logo.png',
     spreadsheetId:'1o0u_q49MhuX1_LRs5U7jueeQ-NTOgiXQ0n54W0nORXM',
     refSheet:'Looker',refCampaignCol:'Session campaign',costSheet:'Yektanet',
-    campaignMatch:utmCampaignMatch('Session campaign','Session Medium'),
+    campaignMatch:{first:'Session campaign',second:'Session Medium',cost:'Campaign',keep:true},
     refRowMap:r => Object.hasOwn(r,'KYC') ? r : {...r,KYC:r['keyEvents:kyc_popup']},
     conversionCol:'KYC',conversionLabel:'KYC لوکر',cpaLabel:'هزینه به ازای KYC لوکر',
     costSessionCol:'Session',messageSessionCost:true,
