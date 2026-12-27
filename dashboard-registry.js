@@ -9,8 +9,8 @@ function pageFromRow(row,builtins) {
   const project = {...(base || {ownDateFilter:true,theme:{accent:'#217357',ink:'#19543F',accent2:'#CF781D',accentSoft:'rgba(33,115,87,0.15)'}}),
     id,title,group,groupTitle,partTitle,spreadsheetId};
   if (base?.tabTitle === base?.title) project.tabTitle = title;
-  // Keep legacy registry rows from overriding these built-in KYC sources.
-  if (base?.id === 'line' || base?.id === 'wallgold-web') return project;
+  // Keep legacy registry rows from overriding these built-in conversion sources.
+  if (base?.id === 'line' || base?.id === 'wallgold-web' || base?.id === 'azkivam-web') return project;
   if (refSheet) project.refSheet = refSheet;
   if (costSheet) project.costSheet = costSheet;
   if (conversionCol) project.conversionCol = conversionCol;
@@ -200,9 +200,10 @@ function azkivamProjects(){
       costSheet:'Yektanet - App',showInstalls:true,installsCol:'Installs',installsLabel:'نصب',
       costPerMetrics:[{col:'General Info',label:'اطلاعات عمومی',campaignTable:true,countCard:true,noRate:true},
       {col:'Credit Increased',label:'افزایش اعتبار',campaignTable:true,countCard:true,noRate:true}]},
-    {...base,id:'azkivam-web',title:'ازکی وام — وب',partTitle:'وب',refSheet:'Yektanet - Web',
-      costSheet:'Yektanet - Web',hideSegmentAnalysis:true,
-      costPerMetrics:[{col:'Session',label:'سشن',campaignTable:true,countCard:true,noRate:true},
-      {col:'Lead',label:'لید',campaignTable:true,countCard:true,noRate:true}]}
+    {...base,id:'azkivam-web',title:'ازکی وام — وب',partTitle:'وب',refSheet:'Looker Data',
+      conversionCol:'Sign-up',costSheet:'Yektanet - Web',hideSegmentAnalysis:true,
+      costPerMetrics:[{col:'Session',fromCost:true,label:'سشن',campaignTable:true,countCard:true,noRate:true},
+      {col:'Lead',fromCost:true,label:'لید',campaignTable:true,countCard:true,noRate:true},
+      {col:'Request',label:'درخواست',campaignTable:true,countCard:true,noRate:true}]}
   ];
 }
