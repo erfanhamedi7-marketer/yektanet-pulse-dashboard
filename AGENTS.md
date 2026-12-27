@@ -631,7 +631,7 @@ Each rendered dashboard, report and slide table or chart can export all matching
 
 Poolino uses poolinoProject() in both engines. Its single Yektanet tab supplies spend, Lead conversions and Session counts. Access uses the enabled Dashboard Pages row.
 
-Line uses lineProject() in both engines. Looker keyEvents:kyc_popup supplies KYC. Match Session campaign and Session Medium with the Wallgold web resolver. Spend, Session and Purchase stay on Yektanet. Ignore legacy source overrides in the Line catalogue row. Session supplies sessions, KYC is the primary action and Purchase is a separate event. Slides map older session and KYC selections to the standard metrics.
+Line uses lineProject() in both engines. Looker KYC supplies actions (legacy header keyEvents:kyc_popup). Match Session campaign and Session Medium with the Wallgold web resolver. Spend, Session and Purchase stay on Yektanet. Ignore legacy source overrides in the Line catalogue row. Session supplies sessions, KYC is the primary action and Purchase is a separate event. Slides map older session and KYC selections to the standard metrics.
 
 Serna uses sernaProject() for dashboard, weekly report and slides. Lead in Yektanet counts registrations.
 
