@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 26 Dec 2026.
+Last updated: 27 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -631,7 +631,7 @@ Each rendered dashboard, report and slide table or chart can export all matching
 
 Poolino uses poolinoProject() in both engines. Its single Yektanet tab supplies spend, Lead conversions and Session counts. Access uses the enabled Dashboard Pages row.
 
-Line uses lineProject() in both engines. Only Yektanet supplies data, grouped by Date and Campaign. Ignore legacy source overrides in the Line catalogue row. Session supplies sessions, KYC is the primary action and Purchase is a separate event. Slides map older session and KYC selections to the standard metrics.
+Line uses lineProject() in both engines. Looker keyEvents:kyc_popup supplies KYC. Match Session campaign and Session Medium with the Wallgold web resolver. Spend, Session and Purchase stay on Yektanet. Ignore legacy source overrides in the Line catalogue row. Session supplies sessions, KYC is the primary action and Purchase is a separate event. Slides map older session and KYC selections to the standard metrics.
 
 Serna uses sernaProject() for dashboard, weekly report and slides. Lead in Yektanet counts registrations.
 

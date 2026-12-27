@@ -105,6 +105,10 @@ function campaignResolver(costRows, rule, {todayStr,normDate,normCampaign,cellTe
 }
 
 // Shared by the dashboard, weekly report and slide data engine.
+function utmCampaignMatch(first,second){
+  return {first,second,cost:'Campaign',pair1:'UTM Campaign',pair2:'UTM Medium',keep:true};
+}
+
 function wallgoldAndTabdealProjects(){
   const pages = [];
   for(const [group,groupTitle,spreadsheetId,logo,accent,ink] of [
@@ -126,8 +130,7 @@ function wallgoldAndTabdealProjects(){
       hideSegmentAnalysis:true,costPerMetrics:[metric('Session','سشن')],
       ...(group==='wallgold' && {
         subtitle:'Wallgold - Web × Yektanet - Web',refSheet:'Wallgold - Web',
-        campaignMatch:{first:'Campaign',second:'Medium',cost:'Campaign',
-          pair1:'UTM Campaign',pair2:'UTM Medium',keep:true},
+        campaignMatch:utmCampaignMatch('Campaign','Medium'),
         costPerMetrics:[{...metric('Session','سشن'),fromCost:true},
           {...metric('KYC (Panel)','KYC پنل'),fromCost:true},
           metric('Signups','ثبت‌نام'),metric('First Trades','اولین معامله')]
@@ -157,16 +160,17 @@ function poolinoProject(){
 
 function lineProject(){
   return {
-    id:'line',title:'لاین',subtitle:'Yektanet',logo:'/line-logo.png',
+    id:'line',title:'لاین',subtitle:'Looker × Yektanet',logo:'/line-logo.png',
     spreadsheetId:'1o0u_q49MhuX1_LRs5U7jueeQ-NTOgiXQ0n54W0nORXM',
-    refSheet:'Yektanet',costSheet:'Yektanet',
-    conversionCol:'KYC',conversionLabel:'KYC یکتانت',cpaLabel:'هزینه به ازای KYC یکتانت',
-    installsCol:'Session',messageSessionCost:true,
+    refSheet:'Looker',refCampaignCol:'Session campaign',costSheet:'Yektanet',
+    campaignMatch:utmCampaignMatch('Session campaign','Session Medium'),
+    conversionCol:'keyEvents:kyc_popup',conversionLabel:'KYC لوکر',cpaLabel:'هزینه به ازای KYC لوکر',
+    costSessionCol:'Session',messageSessionCost:true,
     impressionsCol:'Impressions',clicksCol:'Clicks',includeUnmatchedCost:true,
     ownDateFilter:true,defaultRangeDays:30,hideSegmentAnalysis:true,
     costPerMetrics:[
-      {col:'Session',label:'سشن یکتانت',campaignTable:true,countCard:true,noRate:true},
-      {col:'Purchase',label:'خرید یکتانت',campaignTable:true,countCard:true,noRate:true,inMessage:true}
+      {col:'Session',fromCost:true,label:'سشن یکتانت',campaignTable:true,countCard:true,noRate:true},
+      {col:'Purchase',fromCost:true,label:'خرید یکتانت',campaignTable:true,countCard:true,noRate:true,inMessage:true}
     ],
     theme:{accent:'#B06338',ink:'#713A1C',accent2:'#217357',accentSoft:'rgba(195,122,80,0.15)'}
   };

@@ -4946,7 +4946,8 @@ function messageSpec(project){
   const convIsInstalls = project.kind === 'cpi';
   const installsAreSessions = isSessions(project.installsCol);
   const spec = {
-    sessions: convIsSessions ? r => r.conversion : installsAreSessions ? r => r.installs : null,
+    sessions: project.costSessionCol ? r => r.extras[project.costSessionCol] || 0
+      : convIsSessions ? r => r.conversion : installsAreSessions ? r => r.installs : null,
     installs: convIsInstalls ? r => r.conversion : (project.installsCol && !installsAreSessions) ? r => r.installs : null,
     action: (convIsSessions || convIsInstalls)
       ? (further ? r => (r.extras && r.extras[further.col]) || 0 : null)
@@ -4999,7 +5000,7 @@ function messageFields(project){
   const has = {
     impressions: !hide.has('impressions') && any(cost, r => r.impressions),
     clicks: !hide.has('clicks') && any(cost, r => r.clicks),
-    sessions: project.kind === 'budget' ? any(cost, r => r.sessions) : !!(spec.sessions && any(ref, spec.sessions)),
+    sessions: project.kind === 'budget' ? any(cost, r => r.sessions) : !!(spec.sessions && any(project.costSessionCol ? cost : ref, spec.sessions)),
     installs: !!(spec && spec.installs && any(ref, spec.installs)),
     action: !!(spec && spec.action && any(ref, spec.action)),
     // How the business names its target action, and whether its sessions
@@ -5008,7 +5009,7 @@ function messageFields(project){
     actionShort: project.messageActionLabel || 'اکشن',
     sessionCost: !!project.messageSessionCost,
     // Further events the message reports (Wepod: Sign Up).
-    events: (project.costPerMetrics || []).filter(m => m.inMessage && any(ref, r => (r.extras && r.extras[m.col]) || 0))
+    events: (project.costPerMetrics || []).filter(m => m.inMessage && any(m.fromCost ? cost : ref, r => (r.extras && r.extras[m.col]) || 0))
       .map(m => ({col: m.col, name: m.label || m.col}))
   };
   return has;
