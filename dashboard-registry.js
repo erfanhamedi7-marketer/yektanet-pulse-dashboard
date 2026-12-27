@@ -189,6 +189,27 @@ function sernaProject(){
   };
 }
 
+function azkivamCreditRateCard(joined, daily, prev, withDays, fmtNum, deltaOf){
+  const label = 'درصد افزایش اعتبار به اطلاعات عمومی';
+  const rate = (credit, info) => info > 0 ? 100 * credit / info : null;
+  function periodRate(rows){
+    let credit = 0, info = 0;
+    for(const {extras} of rows){
+      credit += extras['Credit Increased'] || 0;
+      info += extras['General Info'] || 0;
+    }
+    return rate(credit, info);
+  }
+  const value = periodRate(joined);
+  const series = daily.dates.map(date=>{
+    const {extras} = daily.byDate[date];
+    return rate(extras['Credit Increased'] || 0, extras['General Info']);
+  });
+  return {label, value:value === null ? '—' : fmtNum(value,2)+'٪', series,
+    metric:{id:'credit-rate',label,data:series,percent:true},
+    delta:prev ? withDays(deltaOf(value,periodRate(prev.rows),'up')) : null};
+}
+
 function azkivamProjects(){
   const base={logo:'/azkivam-logo.png',logoWide:true,group:'azkivam',groupTitle:'ازکی وام',spreadsheetId:'1fwSt6REkBos43znlHyUKupc3C5uKniX_ivOyn8ElaB0',
     ownDateFilter:true,defaultRangeDays:30,includeUnmatchedCost:true,

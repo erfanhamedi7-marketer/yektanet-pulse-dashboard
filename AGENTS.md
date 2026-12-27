@@ -635,7 +635,7 @@ Line uses lineProject() in both engines. Looker KYC supplies actions (legacy hea
 
 Serna uses sernaProject() for dashboard, weekly report and slides. Lead in Yektanet counts registrations.
 
-Azkivam has two grouped pages. App uses Adtrace Signup and Yektanet app costs. Web uses Looker Data Sign-up for conversions and Request separately, joined on Date + Campaign. Spend, Session and Lead stay on Yektanet - Web. Ignore legacy web source overrides.
+Azkivam has two grouped pages. App uses Adtrace Signup and Yektanet app costs. Its credit rate KPI is 100 × total Credit Increased / total General Info, blank (—) for zero denominator. Web uses Looker Data Sign-up for conversions and Request separately, joined on Date + Campaign. Spend, Session and Lead stay on Yektanet - Web. Ignore legacy web source overrides.
 
 Tabdeal slides label CPA campaigns «اکشنی» or «اکشنی - روبیکا», app campaigns «درون اپلیکیشن» or «وینزی» for win-cpi, and the web i-cpa-winzy campaign «وینزی». Other web labels follow the usual rules.
 

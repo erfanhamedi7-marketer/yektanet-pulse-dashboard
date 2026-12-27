@@ -4357,7 +4357,7 @@ function drawMetricChart(project){
           titleFont:{family:"'IBM Plex Mono', monospace", size:11},
           bodyFont:{family:"'IBM Plex Mono', monospace", size:11.5},
           callbacks:{
-            label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null ? '—' : fmtNum(ctx.parsed.y, 0)}`,
+            label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y === null ? '—' : metrics[ctx.datasetIndex].percent ? fmtNum(ctx.parsed.y,2)+'٪' : fmtNum(ctx.parsed.y, 0)}`,
             // The day's own conversion count rides along whenever it isn't
             // already one of the drawn series.
             afterBody: items => (items.length && c.tooltipExtra && !shown.has(c.tooltipExtra.id))
@@ -4947,6 +4947,7 @@ function drawSection(project){
                 delta: prev ? withDays(deltaOf(now.per, before.per, 'down')) : null});
   });
 
+  if(project.id === 'azkivam-app') cards.push(azkivamCreditRateCard(joined, daily, prev, withDays, fmtNum, deltaOf));
   preferences.cards(project, cards, daily.dates, joined);
   renderKpiCards(project, cards);
 
