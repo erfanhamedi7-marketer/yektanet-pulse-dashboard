@@ -10,6 +10,7 @@ function pageFromRow(row,builtins) {
     id,title,group,groupTitle,partTitle,spreadsheetId};
   if (base?.tabTitle === base?.title) project.tabTitle = title;
   // Keep legacy registry rows from overriding these built-in conversion sources.
+  if (['talaeen-overview','talaeen-web','talaeen-cpa'].includes(base?.id)) return project;
   if (base?.id === 'line' || base?.id === 'wallgold-web' || base?.id === 'azkivam-web') return project;
   if (refSheet) project.refSheet = refSheet;
   if (costSheet) project.costSheet = costSheet;
@@ -227,4 +228,13 @@ function azkivamProjects(){
       {col:'Lead',fromCost:true,label:'لید',campaignTable:true,countCard:true,noRate:true},
       {col:'Request',label:'درخواست',campaignTable:true,countCard:true,noRate:true}]}
   ];
+}
+
+// Keep the metric names used by saved Talaeen slides and campaign matching.
+function talaeenWebRow(r) {
+  return {
+    Date:r['تاریخ ثبت نام'], Source:r.utm_source, Medium:r.utm_medium,
+    Campaign:r.utm_campaign, Term:r.utm_term, Content:r.utm_content,
+    Register:r.total_registered_users, KYC:r.total_kyc_users
+  };
 }

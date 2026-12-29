@@ -244,8 +244,9 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
   `Box - Nov 2026`, `12th Birthday` (added 10 Nov); Snapp Bimeh `Campaign October 2026`; Snapp Box none. Snapp Pay's client message groups by
   Campaign Name.
 - **طلاین** group `talaeen` — sheet `1r9f3Vdl…`, five parts: overview, app (Adtrace KYC), web
-  (`Web - Campaign` Verified before 23 Oct, `Web - Total` KYC from 23 Oct; KYC from `Cost - Yektanet` as
-  `costExtraCols`), wheel (`wheel-sp`), CPA (`talaeen-cpa`: KYC from `Web - Total` for `cpa-*` campaigns,
+  (talaeenWebRow maps total_kyc_users to KYC and utm_campaign to Campaign.
+  `Web - Campaign` Verified before 23 Oct, `Web - Taline Data` KYC from 23 Oct; KYC from `Cost - Yektanet` as
+  `costExtraCols`), wheel (`wheel-sp`), CPA (`talaeen-cpa`: KYC from `Web - Taline Data` for `cpa-*` campaigns,
   cost = `Panel Cost` from `CPA Panel`, `dealPrice: 250000`, profit = Cost − Panel Cost; **not yet verified on
   real data** — compare with the `CPA - Profit` tab the first time).
 - **ویپاد** `wepod` — `Wepod - Metrix` (`v2_national`) × `Wepod - Yektanet`; `sign_up` as `costPerMetrics`

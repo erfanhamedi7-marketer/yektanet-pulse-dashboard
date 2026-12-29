@@ -1444,12 +1444,12 @@ function taraAppSection(){
 const talaeenOverviewWeb = key => key.includes('-web') || key.includes('sl-');
 
 // Talaeen's web conversions: Web - Campaign (Verified) up to 22 Oct, Web -
-// Total (KYC, one row per UTM set, summed per campaign) from 23 Oct (1 Aban)
+// Taline Data (KYC, one row per UTM set, summed per campaign) from 23 Oct (1 Aban)
 // on — Erfan, 28 Oct. `keep` narrows both to some campaigns (the overview).
-const TALAEEN_WEB_TOTAL_FROM = '20261023';
+const TALAEEN_WEB_KYC_FROM = '20261023';
 const talaeenWebRef = keep => [
-  {sheet:'Web - Campaign', conversionCol:'Verified', before: TALAEEN_WEB_TOTAL_FROM, ...(keep ? {keep} : {})},
-  {sheet:'Web - Total',    conversionCol:'KYC',      from: TALAEEN_WEB_TOTAL_FROM,   ...(keep ? {keep} : {})}
+  {sheet:'Web - Campaign', conversionCol:'Verified', before: TALAEEN_WEB_KYC_FROM, ...(keep ? {keep} : {})},
+  {sheet:'Web - Taline Data',    conversionCol:'KYC',      from: TALAEEN_WEB_KYC_FROM,   ...(keep ? {keep} : {})}
 ];
 // Blu campaigns left out by name (keys are trimmed and lower-cased).
 const BLUE_DROPPED = new Set(['inapp-cpc-shareit', 'lba-bazar']);
@@ -1499,7 +1499,7 @@ const ALL_PROJECTS = [
     partTitle: 'نمای کلی',
     title: 'طلاین — نمای کلی',
     logo: '/taline-logo.jpg',
-    subtitle: 'اپلیکیشن: همه‌ی کمپین‌های شیت Adtrace (KYC) — وب: کمپین‌های شامل ‎-web‎ یا ‎sl-‎ از Web - Campaign (Verified؛ از ۲۳ اکتبر Web - Total، KYC) — هزینه‌ی همین کمپین‌ها از Cost - Yektanet',
+    subtitle: 'اپلیکیشن: همه‌ی کمپین‌های شیت Adtrace (KYC) — وب: کمپین‌های شامل ‎-web‎ یا ‎sl-‎ از Web - Campaign (Verified؛ از ۲۳ اکتبر Web - Taline Data، KYC) — هزینه‌ی همین کمپین‌ها از Cost - Yektanet',
     spreadsheetId: '1r9f3Vdl6ldgQeL50tHX4TxjVP0H_UxYeYFKhGFp0yeQ',
     // Both conversion sheets, summed per Date + Campaign — each names the
     // conversion differently. Every campaign Adtrace tracks is an app campaign
@@ -1559,7 +1559,7 @@ const ALL_PROJECTS = [
     logo: '/taline-logo.jpg',
     partTitle: 'وب',
     title: 'طلاین — وب',
-    subtitle: 'Web - Campaign (مرجع؛ از ۲۳ اکتبر Web - Total، KYC) × Cost - Yektanet — کمپین‌های شامل web یا شروع‌شده با sl',
+    subtitle: 'Web - Campaign (مرجع؛ از ۲۳ اکتبر Web - Taline Data، KYC) × Cost - Yektanet — کمپین‌های شامل web یا شروع‌شده با sl',
     spreadsheetId: '1r9f3Vdl6ldgQeL50tHX4TxjVP0H_UxYeYFKhGFp0yeQ',
     refSheet: talaeenWebRef(),
     costSheet: 'Cost - Yektanet',
@@ -1623,12 +1623,12 @@ const ALL_PROJECTS = [
     logo: '/taline-logo.jpg',
     partTitle: 'CPA',
     title: 'طلاین — CPA',
-    subtitle: 'Web - Total (KYC) × CPA Panel (Panel Cost) — فقط کمپین‌های cpa-؛ Cost = KYC × ۲۵۰٬۰۰۰، سود = Cost − Panel Cost',
+    subtitle: 'Web - Taline Data (KYC) × CPA Panel (Panel Cost) — فقط کمپین‌های cpa-؛ Cost = KYC × ۲۵۰٬۰۰۰، سود = Cost − Panel Cost',
     spreadsheetId: '1r9f3Vdl6ldgQeL50tHX4TxjVP0H_UxYeYFKhGFp0yeQ',
-    // Since 28 Oct (Erfan), for the whole range: KYC from Web - Total, what the
+    // Since 28 Oct (Erfan), for the whole range: KYC from Web - Taline Data, what the
     // panel spent from CPA Panel, and the deal itself — 250,000 a KYC — as the
     // cost billed, with the profit between the two.
-    refSheet: [{sheet:'Web - Total', conversionCol:'KYC'}],
+    refSheet: [{sheet:'Web - Taline Data', conversionCol:'KYC'}],
     costSheet: 'CPA Panel',
     costCol: 'Panel Cost',
     costLabel: 'Panel Cost',
@@ -5449,7 +5449,9 @@ async function loadProject(project){
   project.sourceHeaders = new Map();
   if(CORE_MODE) project.slideSourceMetrics = new Map();
   async function read(sheet){
-    const rows = await fetchSheetCached(project.spreadsheetId, sheet);
+    const raw = await fetchSheetCached(project.spreadsheetId, sheet);
+    const rows = project.group === 'talaeen' && sheet === 'Web - Taline Data'
+      ? raw.map(talaeenWebRow) : raw;
     project.sourceHeaders.set(sheet, rows.headers || Object.keys(rows[0] || {}));
     return rows;
   }
@@ -5541,7 +5543,7 @@ async function loadProject(project){
     // An entry's own `keep` narrows that sheet's rows only (one sheet counts
     // every campaign, another only some).
     // `from` / `before` (YYYYMMDD) hand a stretch of days to one sheet: Talaeen
-    // web reads Web - Campaign before 23 Oct and Web - Total from then on.
+    // web reads Web - Campaign before 23 Oct and Web - Taline Data from then on.
     project.rawRef = refBySheet.flatMap((rows, i) => {
       const e = refSheets[i];
       if(e.sheet !== project.costSheet) addSlideSourceMetrics(project, e.sheet, refSheetRows[i], rows, 'ref');

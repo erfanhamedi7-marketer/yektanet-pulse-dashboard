@@ -61,7 +61,7 @@
 
 | گزینه | کارش |
 |---|---|
-| `refSheet` | اسم تب مرجع، یا آرایه‌ای از `{sheet, conversionCol, keep, from, before}`. `keep(campaign)` فیلتر فقط همون تبه؛ `from`/`before` (YYYYMMDD) یعنی این تب فقط روزهای از/قبل از اون تاریخ رو می‌ده (طلاین وب: Web - Campaign تا ۲۲ اکتبر، Web - Total از ۲۳ اکتبر) |
+| `refSheet` | اسم تب مرجع، یا آرایه‌ای از `{sheet, conversionCol, keep, from, before}`. `keep(campaign)` فیلتر فقط همون تبه؛ `from`/`before` (YYYYMMDD) یعنی این تب فقط روزهای از/قبل از اون تاریخ رو می‌ده (طلاین وب: Web - Campaign تا ۲۲ اکتبر، Web - Taline Data از ۲۳ اکتبر) |
 | `costSheet` | تب هزینه (می‌تونه همون تب مرجع باشه) |
 | `costCol`, `costLabel` | ستون هزینه‌ی تب هزینه (پیش‌فرض `Cost`؛ طلاین CPA: `Panel Cost`) و اسم نمایشی‌اش رو کارت، نمودار و ستون جدول |
 | `dealPrice` | قیمت ثابت هر تبدیل که مشتری می‌پرده (طلاین CPA: ۲۵۰,۰۰۰): کارت Cost = تبدیل × قیمت، کارت سود = Cost − هزینه‌ی بخش، دو ستون تو جدول کمپین؛ متن گزارش مشتری هزینه رو از همین Cost می‌گیره |
@@ -143,15 +143,15 @@
 
 ### طلاین — گروه `talaeen` (۵ بخش)
 - شیت `1r9f3Vdl6ldgQeL50tHX4TxjVP0H_UxYeYFKhGFp0yeQ`.
-- تب‌ها: `Adtrace` (KYC, Installs, Adgroup, Creative, Network)، `Web - Campaign` (Verified)، **`Web - Total`** (Date `2026/9/26`, Source, Medium, Campaign, Term, Content, Register, KYC — یه ردیف برای هر ترکیب UTM، از ۲۶ سپتامبر)، **`CPA Panel`** (Date, Campaign, Impressions, Clicks, **Panel Cost** — فقط `cpa-*`، از ۶ اکتبر)، `Cost - Yektanet` (Date, Campaign, Impressions, Clicks, Cost, **KYC**)، `Web - Source` / `Web - Term` / `Web - Content`، و `CPA - Profit` (Panel Cost, KYC, Cost, Profit روزانه — مرجع چک کردن داشبورد CPA).
-- **منبع تبدیل وب از ۲۳ اکتبر (۱ آبان) عوض شد** (عرفان، ۲۸ اکتبر؛ `talaeenWebRef` + `TALAEEN_WEB_TOTAL_FROM`): برای وب و نمای کلی، روزهای **قبل از ۲۳ اکتبر** از `Web - Campaign` (Verified) و **از ۲۳ اکتبر** از `Web - Total` (ستون **KYC**، جمع ردیف‌های UTM هر کمپین در روز). با گزینه‌ی تازه‌ی `from`/`before` روی آیتم‌های `refSheet`. اسم تبدیل وب همچنان «Verified» نوشته می‌شه. گردونه و بقیه عوض نشدن.
-- **نمای کلی:** اپلیکیشن = همه‌ی کمپین‌های Adtrace (KYC)؛ وب = کمپین‌های شامل **`-web` یا `sl-`** (Verified تا ۲۲ اکتبر، KYC از Web - Total از ۲۳ اکتبر). هزینه فقط برای همین کمپین‌ها، با `includeUnmatchedCost`. تحلیل عمیق نداره.
+- تب‌ها: `Adtrace` (KYC, Installs, Adgroup, Creative, Network)، `Web - Campaign` (Verified)، **`Web - Taline Data`** (تاریخ ثبت نام، utm_source، utm_medium، utm_campaign، utm_term، utm_content، total_registered_users، total_kyc_users — یه ردیف برای هر ترکیب UTM، از ۲۶ سپتامبر)، **`CPA Panel`** (Date, Campaign, Impressions, Clicks, **Panel Cost** — فقط `cpa-*`، از ۶ اکتبر)، `Cost - Yektanet` (Date, Campaign, Impressions, Clicks, Cost, **KYC**)، `Web - Source` / `Web - Term` / `Web - Content`، و `CPA - Profit` (Panel Cost, KYC, Cost, Profit روزانه — مرجع چک کردن داشبورد CPA).
+- **منبع تبدیل وب از ۲۳ اکتبر (۱ آبان) عوض شد** (عرفان، ۲۸ اکتبر؛ `talaeenWebRef` + `TALAEEN_WEB_KYC_FROM`): برای وب و نمای کلی، روزهای **قبل از ۲۳ اکتبر** از `Web - Campaign` (Verified) و **از ۲۳ اکتبر** از `Web - Taline Data` (ستون **KYC**، جمع ردیف‌های UTM هر کمپین در روز). با گزینه‌ی تازه‌ی `from`/`before` روی آیتم‌های `refSheet`. اسم تبدیل وب همچنان «Verified» نوشته می‌شه. گردونه و بقیه عوض نشدن.
+- **نمای کلی:** اپلیکیشن = همه‌ی کمپین‌های Adtrace (KYC)؛ وب = کمپین‌های شامل **`-web` یا `sl-`** (Verified تا ۲۲ اکتبر، KYC از Web - Taline Data از ۲۳ اکتبر). هزینه فقط برای همین کمپین‌ها، با `includeUnmatchedCost`. تحلیل عمیق نداره.
 - **نصب اپلیکیشن:** Adtrace مرجعه، هزینه روش جوین می‌شه. فیلتر اسمی و `includeUnmatchedCost` نداره. (قانون «فقط cpi» یه بار امتحان شد و صفحه خالی شد؛ برگشت.)
-- **وب:** Web - Campaign (Verified) تا ۲۲ اکتبر، Web - Total (KYC) از ۲۳ اکتبر. کمپین‌هایی که `web` دارن یا با `sl` شروع می‌شن. `includeUnmatchedCost`.
+- **وب:** Web - Campaign (Verified) تا ۲۲ اکتبر، Web - Taline Data (KYC) از ۲۳ اکتبر. کمپین‌هایی که `web` دارن یا با `sl` شروع می‌شن. `includeUnmatchedCost`.
   - **KYC از `Cost - Yektanet`** (`costExtraCols`): کارت «KYC کل» با هزینه به ازای KYC، و ستون KYC + هزینه به ازای KYC تو جدول کمپین. Verified همچنان تبدیل اصلیه.
   - کارت «Verified به تفکیک Source / Term / Content» **پیش‌فرض بسته‌ست** (دکمه‌ی نمایش/بستن). هر سه جدول فیلتر چندانتخابی خودشون رو دارن (جست‌وجو + تیک)؛ لیست از بازه‌ی تاریخ پیروی می‌کنه؛ فیلتر کمپین روشون اثر نداره (ستون کمپین ندارن).
 - **گردونه (ثبت‌نام):** Web - Campaign (Verified). فقط `wheel-sp`. `includeUnmatchedCost`.
-- **CPA** (`talaeen-cpa`؛ از ۲۸ اکتبر بازنویسی شد، **برای کل بازه**): تبدیل = **KYC از `Web - Total`**، فقط کمپین‌هایی که با **`cpa-`** شروع می‌شن (`sl-ch-cpa` و بقیه‌ی قانون قدیمی `talaeenCpa` دیگه نیستن؛ اون تابع حذف شد). هزینه‌ی اصلی بخش = **Panel Cost از تب `CPA Panel`** (`costCol: 'Panel Cost'`، `costLabel`)، و CPA بخش = Panel Cost ÷ KYC. با گزینه‌ی تازه‌ی **`dealPrice: 250000`**: کارت «Cost کل (KYC × ۲۵۰,۰۰۰)» و کارت **«سود (Cost − Panel Cost)»**، همین دو ستون تو جدول کمپین (سود منفی قرمز)، و نمودار پیش‌فرض Cost + Panel Cost + سود. تو متن گزارش مشتری «هزینه» = Cost (KYC × ۲۵۰,۰۰۰)، نه Panel Cost. عددها باید با تب `CPA - Profit` بخونن (مثلاً ۶ اکتبر: ۸۱ KYC، Cost ۲۰,۲۵۰,۰۰۰، Panel Cost ۳۶,۰۰۰,۰۰۰، سود −۱۵,۷۵۰,۰۰۰). **با دیتای واقعی تست نشده** (لاگین جلوی تست محلی رو گرفت؛ عرفان گفت بدون تست دیپلوی کن) — اولین بار که دیدی با `CPA - Profit` مقایسه کن. (قبل از ۲۸ اکتبر: Web - Campaign / Verified + KYC و Cost از `Cost - Yektanet`، با فیلتر «cpa یه تیکه‌ی اسم».)
+- **CPA** (`talaeen-cpa`؛ از ۲۸ اکتبر بازنویسی شد، **برای کل بازه**): تبدیل = **KYC از `Web - Taline Data`**، فقط کمپین‌هایی که با **`cpa-`** شروع می‌شن (`sl-ch-cpa` و بقیه‌ی قانون قدیمی `talaeenCpa` دیگه نیستن؛ اون تابع حذف شد). هزینه‌ی اصلی بخش = **Panel Cost از تب `CPA Panel`** (`costCol: 'Panel Cost'`، `costLabel`)، و CPA بخش = Panel Cost ÷ KYC. با گزینه‌ی تازه‌ی **`dealPrice: 250000`**: کارت «Cost کل (KYC × ۲۵۰,۰۰۰)» و کارت **«سود (Cost − Panel Cost)»**، همین دو ستون تو جدول کمپین (سود منفی قرمز)، و نمودار پیش‌فرض Cost + Panel Cost + سود. تو متن گزارش مشتری «هزینه» = Cost (KYC × ۲۵۰,۰۰۰)، نه Panel Cost. عددها باید با تب `CPA - Profit` بخونن (مثلاً ۶ اکتبر: ۸۱ KYC، Cost ۲۰,۲۵۰,۰۰۰، Panel Cost ۳۶,۰۰۰,۰۰۰، سود −۱۵,۷۵۰,۰۰۰). **با دیتای واقعی تست نشده** (لاگین جلوی تست محلی رو گرفت؛ عرفان گفت بدون تست دیپلوی کن) — اولین بار که دیدی با `CPA - Profit` مقایسه کن. (قبل از ۲۸ اکتبر: Web - Campaign / Verified + KYC و Cost از `Cost - Yektanet`، با فیلتر «cpa یه تیکه‌ی اسم».)
 
 ### ویپاد — `wepod`
 - شیت `18ohsYVwngt7UJ5BwvBBWdhpQ2IOxO4b08-D4OMm2VEQ`. `Wepod - Metrix` (تبدیل `v2_national`) × `Wepod - Yektanet`.
@@ -803,3 +803,7 @@
 ۲۷ دسامبر ۲۰۲۶ — نام ستون احراز هویت در تب Looker لاین به `KYC` تغییر کرد. فقط اگر این ستون وجود نداشته باشد، نام قدیمی `keyEvents:kyc_popup` خوانده می‌شود.
 
 ۲۷ دسامبر ۲۰۲۶ — اصلاح تطبیق لاین. نام Campaign یکتانت مستقیماً با Session campaign و Session Medium لوکر مقایسه می‌شود. تطبیق یکی کافی است. در صورت تطبیق هر دو، Session campaign اولویت دارد و هر ردیف فقط یک بار محاسبه می‌شود. تنظیمات تطبیق قبلی لاین تا ذخیرهٔ مجدد با این پیش‌فرض جایگزین می‌شوند. قانون جفت UTM والگلد تغییری نکرده است.
+
+### ۲۹ دسامبر ۲۰۲۶ — اکشن وب طلاین
+
+منبع KYC در وب، نمای کلی و CPA از `Web - Total` به `Web - Taline Data` تغییر کرد. تابع `talaeenWebRow` ستون `total_kyc_users` را به KYC، `utm_campaign` را به Campaign و تاریخ ثبت نام را به Date نگاشت می‌کند. بازه‌ها و هزینه‌ها تغییری نکردند.
