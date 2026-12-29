@@ -39,7 +39,7 @@ For a fresh clone, see [README.md](README.md) for setup, access, and which repor
 
 ## 1. What this is
 
-Sheet KPI slides support repeated metrics. Each kpiCards entry stores a metric id, stable card key and optional groupId. Filter both periods within the effective slide rows before aggregating. Keep metrics as the unique selection for older templates.
+Sheet KPI and chart slides support repeated metrics. Charts share an axis across repeats of each of the first two distinct metrics. Doughnut and ranking use just the first series. Keep the chart spec self-contained for interactive HTML and full category data for Excel. Each kpiCards entry stores a metric id, stable card key and optional groupId. Filter both periods within the effective slide rows before aggregating. Keep metrics as the unique selection for older templates.
 
 Every slide has an optional plain-text annotation in its toolbar. It is stored with the period edits,
 can be promoted with Save Template, and appears in presentation, PDF and HTML snapshots.

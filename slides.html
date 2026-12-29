@@ -2024,9 +2024,15 @@ function setKpiCards(s,cards){
   s.kpiCards = cards;
   s.metrics = [...new Set(cards.map(c => c.id))];
 }
+function campaignMatcher(group){
+  const keys = new Set(group?.campaigns || []);
+  return r => keys.has(r.campaign) || keys.has(r.cname);
+}
+function groupedLabel(label,groupId,group){
+  return label + (groupId ? ' — ' + (group ? group.name || 'گروه ' + fa(campaignGroups().indexOf(group)+1) : 'گروه حذف‌شده') : '');
+}
 function kpiTotals(d,group){
-  const keys = new Set(group.campaigns || []);
-  const matches = r => keys.has(r.campaign) || keys.has(r.cname);
+  const matches = campaignMatcher(group);
   const prev = d.prevRows.filter(matches);
   return {t:totals(d.rows.filter(matches)), pt:prev.length ? totals(prev) : null};
 }
@@ -2044,7 +2050,7 @@ function renderKpis(R, s, num){
     const data = groupId ? byGroup.get(groupId) : d;
     const v = data ? metricValue(id,data.t,data.t) : null;
     const pv = data?.pt ? metricValue(id,data.pt,data.pt) : null;
-    const label = def.label + (groupId ? ' — ' + (group ? group.name || 'گروه ' + fa(campaignGroups().indexOf(group)+1) : 'گروه حذف‌شده') : '');
+    const label = groupedLabel(def.label,groupId,group);
     const edit = groupId ? key + '@' + groupId : key;
     return `<div class="kpi-t" data-card="${esc(key)}">${GRIP}
       ${metricIcon(def)}
@@ -2225,6 +2231,25 @@ function fileSlideTable(s){
   }).join('')}</tr>`);
   return scrollSlideTable(`<table class="s-table file-table ${shown.length > 8 || columns.length > 6 ? 'dense' : ''}"><thead><tr>${heads.join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`);
 }
+const singleSeries = s => ['ranking','doughnut'].includes(s.chart);
+// Repeats share a scale. Limit distinct metrics, not campaign groups.
+function chartEntries(s,cards,ids){
+  const axes = ids.slice(0,singleSeries(s) ? 1 : 2);
+  const selected = cards.filter(c => axes.includes(c.id));
+  return singleSeries(s) ? selected.slice(0,1) : selected;
+}
+function chartSources(s,defs,d){
+  const cards = chartEntries(s,kpiCards(s),slideMetricIds(s,defs));
+  return cards.map(({id,groupId}) => {
+    const group = groupId && campaignGroups().find(g => g.id === groupId);
+    const matches = groupId ? campaignMatcher(group) : null;
+    const all = matches ? totals(d.rows.filter(matches)) : d.t;
+    const label = groupedLabel(defs[id].label,groupId,group);
+    const value = bucket => groupId && !group ? null :
+      metricValue(id,matches ? totals(bucket.rows.filter(matches)) : bucket.t,all);
+    return {id,label,matches,all,value};
+  });
+}
 function renderChartSlide(R, s, num){
   if(s.source === 'file'){
     const f = fileSlideData(s);
@@ -2237,8 +2262,11 @@ function renderChartSlide(R, s, num){
   }
   const d = dataFor(s);
   const ms = slideMetricIds(s, defsById(R));
+  const selected = chartEntries(s,kpiCards(s),ms);
+  const filters = selected.map(c => c.groupId && campaignMatcher(campaignGroups().find(g => g.id === c.groupId)));
+  const hasData = d.rows.length && (!filters.length || filters.some(matches => !matches || d.rows.some(matches)));
   return `<section class="slide">${slideHead(R, s, periodOf(d))}
-    <div class="s-body">${d.rows.length ? `
+    <div class="s-body">${hasData ? `
       ${ms.length ? `<div class="s-chart"><canvas data-chart="${esc(s.id)}" data-font="chart" aria-label="متن نمودار"></canvas></div>`
         : '<div class="s-empty">متریکی برای این نمودار انتخاب نشده</div>'}
       ${E('note', '', 'توضیح نمودار (اختیاری)', 'div', 's-note')}` : '<div class="s-empty">توی این بازه دیتایی نیست</div>'}</div>
@@ -2356,10 +2384,14 @@ function rankingLayout(card,rows,kind){
 }
 function mediumRankingBody(R,s,maxRows = Infinity){
   const file = s.source === 'file';
-  const d = file ? fileSlideData(s) : dataFor(s);
+  let d = file ? fileSlideData(s) : dataFor(s);
   const defs = file ? d?.defs || {} : defsById(R);
-  const id = (file ? d?.ms || [] : slideMetricIds(s, defs))[0];
+  const source = !file && chartSources(s,defs,d)[0];
+  const id = file ? d?.ms[0] : source?.id;
   const def = defs[id];
+  if(source?.matches){
+    d = {...d,rows:d.rows.filter(source.matches),t:source.all};
+  }
   const groups = file ? d?.groups || [] : groupRows(R, d.rows, 'medium').groups;
   const rows = id ? groups.map(g => ({...g,name:!file && g.name === 'سایر' ? 'مدیوم نامشخص' : g.name,value:metricValue(id,g.t,d.t)}))
     .filter(g => g.value > 0).sort((a,b) => b.value - a.value) : [];
@@ -2376,7 +2408,7 @@ function mediumRankingBody(R,s,maxRows = Infinity){
     shown[last] = {key:'__rest',name:'سایر',value};
   }
   const peak = Math.max(...shown.map(row => row.value));
-  return lead ? rankingLayout(`${fontText('ranking-label', esc(def.label) + ' · بیشترین مقدار')}
+  return lead ? rankingLayout(`${fontText('ranking-label', esc(source?.label || def.label) + ' · بیشترین مقدار')}
       ${fontText('ranking-lead-value', share(lead.value) || fmtMetric(def,lead.value), 'strong')}
       ${fontText('ranking-lead-name', esc(lead.name), 'b')}
       ${additive ? fontText('ranking-lead-total', faCompact(lead.value) + (def.money ? ' تومان' : ''), 'small') : ''}`,
@@ -2745,38 +2777,51 @@ function drawChart(R, s, canvas){
     th.accent = mixHex(th.accent,'#ffffff',0.28);
     th.second = mixHex(th.second,'#ffffff',0.42);
   }
-  let defs, ms, groups, all;
+  let defs, sources, groups;
   if(s.source === 'file'){
     // An uploaded file: its rows in their own order, nothing grouped away.
     const f = fileSlideData(s);
     if(!f) return null;
-    defs = f.defs; groups = f.groups; all = {};
-    ms = f.ms.slice(0, s.chart === 'doughnut' ? 1 : 2);
+    defs = f.defs; groups = f.groups;
+    sources = f.ms.slice(0,singleSeries(s) ? 1 : 2).map(id => ({
+      id,label:defs[id].label,value:g => metricValue(id,g.t,{})
+    }));
   }else{
     defs = defsById(R);
     const d = dataFor(s);
-    ms = slideMetricIds(s, defs).slice(0, s.chart === 'doughnut' ? 1 : 2);
-    const g = groupRows(R, d.rows, s.dim || 'day');
-    groups = g.groups; all = d.t;
+    sources = chartSources(s,defs,d);
+    // One shared set of buckets keeps dates aligned even when a group skips a day.
+    const rows = sources.every(src => src.matches) ? d.rows.filter(r => sources.some(src => src.matches(r))) : d.rows;
+    const g = groupRows(R, rows, s.dim || 'day');
+    groups = g.groups;
     if(!g.dim.chrono && groups.length > 10){
       const fullGroups = groups;
       canvas.excelChartRows = seriesIndices => fullGroups.map(group =>
-        [group.name, ...seriesIndices.map(i => metricValue(ms[i], group.t, all))]);
-      const rest = groups.slice(9);
-      groups = groups.slice(0, 9).concat([{key:'__rest', name:'سایر', t:totals(rest.flatMap(x => x.rows))}]);
+        [group.name, ...seriesIndices.map(i => sources[i].value(group))]);
+      const rest = groups.slice(9).flatMap(x => x.rows);
+      groups = groups.slice(0, 9).concat([{key:'__rest', name:'سایر', rows:rest, t:totals(rest)}]);
     }
   }
-  if(!ms.length) return null;
+  if(!sources.length) return null;
+  const axes = [...new Set(sources.map(src => src.id))];
   const spec = {type:s.chart || 'combo', th, fontSize:savedFontSize(s.id, 'font:chart'), labels:groups.map(g => g.name),
-    series:ms.map(id => ({label:defs[id].label, pct:!!defs[id].pct, formula:!!defs[id].formula,
-      file:!!defs[id].file, money:!!defs[id].money, values:groups.map(g => metricValue(id, g.t, all))}))};
+    series:sources.map(({id,label,value}) => ({label,axis:axes.indexOf(id),axisLabel:defs[id].label, pct:!!defs[id].pct, formula:!!defs[id].formula,
+      file:!!defs[id].file, money:!!defs[id].money, values:groups.map(value)}))};
   const chart = renderChartSpec(canvas, spec);
   chartSpecs.set(canvas, spec);
   return chart;
 }
 const chartSpecs = new WeakMap();
 function renderChartSpec(canvas, {type, th, labels, series, fontSize}, animate = false){
-  const colors = [th.accent, th.second];
+  const colors = [th.accent];
+  const distance = c => Math.min(...colors.map(other => [1,3,5].reduce((n,j) =>
+    n + (parseInt(c.slice(j,j+2),16) - parseInt(other.slice(j,j+2),16))**2,0)));
+  for(let i=1;i<series.length;i++){
+    // Preserve brand colors for legacy charts, separate similar hues for comparisons.
+    const candidates = PIE.filter(c => !colors.includes(c) && c !== '#94A3B8');
+    colors.push(i === 1 && (series[1].axis || distance(th.second) > 90**2) ? th.second :
+      candidates.sort((a,b) => distance(b)-distance(a))[0] || PIE[i % PIE.length]);
+  }
   const font = {family:th.dark ? 'TaraReport, ' + FONT : FONT, size:fontSize || 15};
   const textColor = th.dark ? '#d4cbdc' : '#6B6E7C';
   const tooltip = {rtl:true, titleFont:font, bodyFont:font};
@@ -2786,7 +2831,8 @@ function renderChartSpec(canvas, {type, th, labels, series, fontSize}, animate =
     const def = series[0];
     config = {type:'doughnut', data:{labels, datasets:[{data:def.values,
       backgroundColor:labels.map((g, i) => i === 0 ? th.accent : i === 1 ? th.second : PIE[(i - 2) % PIE.length]), borderColor:'#fff', borderWidth:3}]},
-      options:{cutout:'58%', plugins:{legend:{position:'left', rtl:true, textDirection:'rtl', labels:{color:textColor, font:{...font, size:fontSize || 16}, padding:16, boxWidth:16, boxHeight:16,
+      options:{cutout:'58%', plugins:{
+        title:{display:def.label !== def.axisLabel,text:def.label,color:textColor,font},legend:{position:'left', rtl:true, textDirection:'rtl', labels:{color:textColor, font:{...font, size:fontSize || 16}, padding:16, boxWidth:16, boxHeight:16,
         generateLabels(chart){
           const ds = chart.data.datasets[0], sum = ds.data.reduce((a, b) => a + b, 0);
           return chart.data.labels.map((label, i) => {
@@ -2801,14 +2847,14 @@ function renderChartSpec(canvas, {type, th, labels, series, fontSize}, animate =
   }else{
     const horizontal = type === 'hbar';
     const datasets = series.map((def, i) => {
-      const asLine = type === 'line' || (type === 'combo' && i === 1);
+      const asLine = type === 'line' || (type === 'combo' && def.axis === 1);
       return {
         type: asLine ? 'line' : 'bar', label:def.label,
         data:def.values,
         backgroundColor: asLine ? colors[i] : alpha(colors[i], i === 0 ? 0.9 : 0.75),
         borderColor: colors[i], borderWidth: asLine ? 3 : 0, borderRadius: asLine ? 0 : 8, maxBarThickness:56,
         pointRadius: asLine ? (labels.length > 20 ? 2 : 4) : 0, pointBackgroundColor:'#fff', pointBorderWidth:2, tension:.3,
-        spanGaps:true, yAxisID: horizontal ? undefined : (i === 0 ? 'y' : 'y1'), xAxisID: horizontal ? (i === 0 ? 'x' : 'x1') : undefined,
+        spanGaps:true, yAxisID: horizontal ? undefined : (def.axis ? 'y1' : 'y'), xAxisID: horizontal ? (def.axis ? 'x1' : 'x') : undefined,
         order: asLine ? 0 : 1
       };
     });
@@ -2816,13 +2862,14 @@ function renderChartSpec(canvas, {type, th, labels, series, fontSize}, animate =
       position: horizontal ? (i === 0 ? 'bottom' : 'top') : (i === 0 ? 'right' : 'left'),
       beginAtZero:true, grid:{display:i === 0, color:th.dark ? '#ffffff20' : '#F0EBE1'}, border:{display:false},
       ticks:{font, color:textColor, callback:tick(def), maxTicksLimit:6},
-      title:{display:true, text:def.label + (def.money ? ' (تومان)' : ''), font:{...font, size:fontSize || 14, weight:'600'}, color:th.dark ? textColor : colors[i]}
+      title:{display:true, text:def.axisLabel + (def.money ? ' (تومان)' : ''), font:{...font, size:fontSize || 14, weight:'600'}, color:th.dark || series.filter(x => x.axis === i).length > 1 ? textColor : colors[series.indexOf(def)]}
     });
     const catAxis = {grid:{display:false}, border:{color:'#E5DFD2'},
       ticks:{font, color:th.dark ? textColor : '#3E424C', autoSkip:true, maxRotation:0, autoSkipPadding:14,
              callback(v){ const l = this.getLabelForValue(v); return String(l).length > 22 ? String(l).slice(0, 21) + '…' : l; }}};
     const scales = horizontal ? {y:{...catAxis, position:'right'}, x:valAxis(series[0], 0)} : {x:catAxis, y:valAxis(series[0], 0)};
-    if(series[1]) scales[horizontal ? 'x1' : 'y1'] = valAxis(series[1], 1);
+    const second = series.find(x => x.axis === 1);
+    if(second) scales[horizontal ? 'x1' : 'y1'] = valAxis(second, 1);
     config = {type:'bar', data:{labels, datasets}, options:{indexAxis: horizontal ? 'y' : 'x', scales,
       plugins:{legend:{position:'top', align:'start', rtl:true, labels:{color:textColor, font:{...font, size:fontSize || 16}, boxWidth:14, boxHeight:14, usePointStyle:true, padding:18}},
         tooltip:{...tooltip, callbacks:{label:c => `${c.dataset.label}: ${fmtMetric(series[c.datasetIndex], c.raw)}`}}}}};
@@ -3836,7 +3883,11 @@ function periodEditor(R, per, scope){
 function kpiFilters(s,i,usable){
   const groups = campaignGroups(), cards = kpiCards(s);
   if(!groups.length && !cards.some(c => c.groupId || c.key !== c.id)) return '';
-  const rows = cards.map(({id,groupId},j) => {
+  const chart = s.type === 'chart', single = chart && singleSeries(s);
+  const active = chart ? chartEntries(s,cards,(s.metrics || []).filter(id => usable.some(m => m.id === id))) : cards;
+  const rows = cards.map((card,j) => {
+    if(!active.includes(card)) return '';
+    const {id,groupId} = card;
     const metric = usable.find(m => m.id === id);
     if(!metric) return '';
     const name = esc(metric.label);
@@ -3847,11 +3898,11 @@ function kpiFilters(s,i,usable){
         ${groupId && !groups.some(g => g.id === groupId) ? '<option selected disabled>گروه حذف‌شده</option>' : ''}
         ${groups.map((g,n) => `<option value="${esc(g.id)}" ${groupId === g.id ? 'selected' : ''}>${esc(g.name || 'گروه ' + fa(n+1))}</option>`).join('')}
       </select>
-      <button type="button" class="btn sm" data-slide-index="${i}" data-kpi-copy="${j}" aria-label="تکرار ${name}">+ تکرار</button>
-      ${cards.some((c,k) => k !== j && c.id === id) ? `<button type="button" class="btn sm danger" data-slide-index="${i}" data-kpi-remove="${j}" aria-label="حذف این کارت ${name}">×</button>` : ''}
+      ${single ? '' : `<button type="button" class="btn sm" data-slide-index="${i}" data-kpi-copy="${j}" aria-label="تکرار ${name}">+ تکرار</button>`}
+      ${!single && cards.some((c,k) => k !== j && c.id === id) ? `<button type="button" class="btn sm danger" data-slide-index="${i}" data-kpi-remove="${j}" aria-label="حذف ${chart ? 'سری' : 'کارت'} ${name}">×</button>` : ''}
     </div>`;
   }).join('');
-  return rows ? `<div class="field"><span>گروه کمپین هر کارت</span>${rows}</div>` : '';
+  return rows ? `<div class="field"><span>${chart ? 'گروه کمپین هر شاخص' : 'گروه کمپین هر کارت'}</span>${rows}</div>` : '';
 }
 function renderSettings(R){
   destroyCharts();
@@ -3924,7 +3975,7 @@ function renderSettings(R){
     const deliverySlide = Object.hasOwn(deliveryReports,s.type);
     const fileLayout = deliverySlide && s.source !== 'file' ? null : FILE_LAYOUT[s.type];
     const chartLimit = s.type !== 'chart' ? '' : ['doughnut','ranking'].includes(s.chart)
-      ? ' (فقط اولین مورد)' : ' (دو مورد اول)';
+      ? ' (فقط اولین مورد)' : s.source === 'file' ? ' (دو مورد اول)' : ' (دو شاخص اول، هرکدام برای چند گروه)';
     const fileSrc = !!fileLayout && s.source === 'file';
     const tb = fileSrc ? fileTable(s) : null;
     const usesLabels = fileUsesLabels(s);
@@ -4017,7 +4068,7 @@ function renderSettings(R){
         ${!fileSrc && s.type === 'briefOverview' ? `<div class="field"><span>بخش‌های قابل نمایش در نمای کلی</span><div class="metric-checks">${briefScopes.map(({id,title}) => `<label class="check"><input type="checkbox" data-s="${i}" data-brief-scope="${id}" ${s.scopeVisible?.[id] !== false ? 'checked' : ''}>${esc(title)}</label>`).join('')}</div><p class="hint">برای تغییر عنوان، نام مدیوم یا تعداد کمپین، در حالت ویرایش روی متن آن کلیک کن.</p></div>` : ''}
         ${!fileSrc && s.segment ? '<p class="hint">تفکیک ارسالی و غیرارسالی از نام و نوع کمپین انجام می‌شود. برای تعیین کمپین‌های این بخش، انتخاب دستی را فعال کن.</p>' : ''}
         ${s.type === 'gallery' ? `<label class="field"><span>تعداد نمونه‌های تبلیغ</span><input class="inp" type="number" min="1" max="${MAX_SAMPLE_COUNT}" data-s="${i}" data-prop="sampleCount" value="${sampleCount(s.sampleCount)}"></label>` : ''}
-        ${deliveryTableFilters(R,s)}${isMockup(s) ? mockUpload(s) : ''}${srcBlock}${mets}${!fileSrc && s.type === 'kpis' ? kpiFilters(s,i,usable) : ''}${camps}
+        ${deliveryTableFilters(R,s)}${isMockup(s) ? mockUpload(s) : ''}${srcBlock}${mets}${!fileSrc && ['kpis','chart'].includes(s.type) ? kpiFilters(s,i,usable) : ''}${camps}
         ${slideGroupsOf().length ? `<div class="field"><span>گروه اسلاید${slideGroupOf(s) ? ' — فیلترهای گروه برای این اسلاید اعمال می‌شن مگه اینکه خود اسلاید تنظیم خودش رو داشته باشه' : ''}</span>
           <select class="inp" data-s="${i}" data-prop="group" style="max-width:340px"><option value="">بدون گروه</option>
           ${slideGroupsOf().map(g => `<option value="${esc(g.id)}" ${s.group === g.id ? 'selected' : ''}>${esc(g.name || 'گروه بی‌نام')}</option>`).join('')}</select></div>` : ''}
@@ -4618,7 +4669,7 @@ function wireSettings(R){
       const cards = kpiCards(s);
       cards[+el.dataset.kpiGroup].groupId = el.value;
       setKpiCards(s,cards);
-    }else if(el.dataset.metric && s.type === 'kpis'){
+    }else if(el.dataset.metric && ['kpis','chart'].includes(s.type)){
       const id = el.dataset.metric, cards = kpiCards(s);
       setKpiCards(s,el.checked ? [...cards,{id,key:id}] : cards.filter(c => c.id !== id));
       saveCfg(); rerender(['set-' + s.id]); return;
