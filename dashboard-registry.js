@@ -238,3 +238,15 @@ function talaeenWebRow(r) {
     Register:r.total_registered_users, KYC:r.total_kyc_users
   };
 }
+
+function snappDoctorProject(theme){
+  return {
+    id:'snappdoctor',group:'snapp',groupTitle:'اسنپ',partTitle:'اسنپ دکتر',title:'اسنپ دکتر',
+    subtitle:'Yektanet',logo:'/snapp-logo.svg',theme,
+    spreadsheetId:'1D7lbj9Ec8RH0hug5xjaouTE4eCJ7P74YCPjyon5R4Rg',refSheet:'Yektanet',costSheet:'Yektanet',
+    ownDateFilter:true,defaultRangeDays:30,hideSegmentAnalysis:true,includeUnmatchedCost:true,
+    conversionCol:'Clicks',conversionLabel:'کلیک',cpaLabel:'هزینه به ازای کلیک',
+    impressionsCol:'Impressions',clicksCol:'Clicks',
+    costPerMetrics:[{col:'Impressions',label:'نمایش',campaignTable:true,countCard:true,noRate:true}]
+  };
+}
