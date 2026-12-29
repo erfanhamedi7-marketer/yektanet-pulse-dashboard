@@ -265,7 +265,8 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
   Engaged sessions and **Form OTP** (main conversion) from `GA4 - Daily Report`, joined on Date + Campaign
   (several GA4 source/medium rows per key are summed). Only from 28 Oct (`rowFilter` on both tabs). All
   campaigns, `includeUnmatchedCost`. Cards: cost, Form OTP, sessions, cost per Form OTP, **cost per session**
-  (a main metric), engaged sessions and cost per engaged session. Two filters: Campaign Name (`400m`, `Sahel`,
+  (a main metric), engaged sessions and cost per engaged session. Avg. Engagement Time per Session
+  uses session-weighted GA4 seconds, skipping missing times but retaining zero, in cards, daily trends and campaign tables. Two filters: Campaign Name (`400m`, `Sahel`,
   `Other`) and Campaign. Many non-sahel campaigns are named differently in GA4 and Yektanet
   (`rtg_movafaghiat` vs `Native-RTG_Movafaghiat`, `rub-pin` vs `rub-pin-cl`); **Erfan wants them shown
   separately, not mapped** — `unmatchedGroups` lists "cost only" and "GA4 only" blocks.
