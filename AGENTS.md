@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 27 Dec 2026.
+Last updated: 29 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -38,6 +38,8 @@ For a fresh clone, see [README.md](README.md) for setup, access, and which repor
 ---
 
 ## 1. What this is
+
+Sheet KPI slides support repeated metrics. Each kpiCards entry stores a metric id, stable card key and optional groupId. Filter both periods within the effective slide rows before aggregating. Keep metrics as the unique selection for older templates.
 
 Every slide has an optional plain-text annotation in its toolbar. It is stored with the period edits,
 can be promoted with Save Template, and appears in presentation, PDF and HTML snapshots.

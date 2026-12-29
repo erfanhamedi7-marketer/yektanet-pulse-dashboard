@@ -230,6 +230,13 @@
   .chip.on{background:var(--text);border-color:var(--text);color:#fff;}
   .check{display:inline-flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;user-select:none;}
   .check input{width:16px;height:16px;accent-color:var(--text);margin:0;}
+  .kpi-filter{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,2fr) auto 34px;gap:8px;align-items:center;max-width:660px}
+  .kpi-filter>span{overflow-wrap:anywhere}
+  .kpi-filter select{width:100%;min-width:0}
+  @media(max-width:600px){
+    .kpi-filter{grid-template-columns:minmax(0,1fr) auto 34px}
+    .kpi-filter>span{grid-column:1/-1}
+  }
   .metric-checks{display:flex;flex-wrap:wrap;gap:8px 16px;}
   .delivery-table-filters{align-items:center;margin-block:6px;max-width:100%}
   .delivery-table-filters select{max-width:210px}
@@ -1609,6 +1616,7 @@ function migrateLineMetrics(cfg){
   if(Array.isArray(cfg.enabledMetrics)) cfg.enabledMetrics = unique(cfg.enabledMetrics);
   for(const s of [...(cfg.slides || []), ...(cfg.alternateSlides || [])]){
     if(Array.isArray(s.metrics)) s.metrics = unique(s.metrics);
+    if(s.kpiCards) s.kpiCards.forEach(c => { c.id = resolve(c.id); });
   }
   for(const f of cfg.formulas || []){
     f.left = resolve(f.left);
@@ -2008,21 +2016,42 @@ function kpiGrid(n,tiles){
   const rows = Math.ceil(n / cols) || 1;
   return `<div class="kpi-grid ${rows >= 3 ? 'dense tiny' : rows > 1 && cols > 3 ? 'dense' : ''} ${cols >= 5 ? 'c5' : ''}" style="--cols:${cols};--th:${rows >= 3 ? 0 : rows > 1 ? 196 : 260}px">${tiles}</div>`;
 }
+// Legacy cards keep their metric as the key so existing text edits still apply.
+function kpiCards(s){
+  return s.kpiCards || (s.metrics || []).map(id => ({id,key:id}));
+}
+function setKpiCards(s,cards){
+  s.kpiCards = cards;
+  s.metrics = [...new Set(cards.map(c => c.id))];
+}
+function kpiTotals(d,group){
+  const keys = new Set(group.campaigns || []);
+  const matches = r => keys.has(r.campaign) || keys.has(r.cname);
+  const prev = d.prevRows.filter(matches);
+  return {t:totals(d.rows.filter(matches)), pt:prev.length ? totals(prev) : null};
+}
 function renderKpis(R, s, num){
   const file = s.source === 'file';
   const f = file && fileSlideData(s);
   const defs = file ? f?.defs || {} : defsById(R);
   const d = file ? {t:f?.totals || {}, pt:null} : dataFor(s);
-  const ms = file ? f?.ms || [] : slideMetricIds(s, defs);
-  const tiles = ms.map(id => {
+  const ms = file ? (f?.ms || []).map(id => ({id,key:id})) : kpiCards(s).filter(c => slideMetricAvailable(s,defs[c.id]));
+  const byGroup = new Map();
+  const tiles = ms.map(({id,key,groupId}) => {
     const def = defs[id];
-    const v = metricValue(id, d.t, d.t), pv = d.pt ? metricValue(id, d.pt, d.pt) : null;
-    return `<div class="kpi-t" data-card="${esc(id)}">${GRIP}
+    const group = groupId && campaignGroups().find(g => g.id === groupId);
+    if(group && !byGroup.has(groupId)) byGroup.set(groupId,kpiTotals(d,group));
+    const data = groupId ? byGroup.get(groupId) : d;
+    const v = data ? metricValue(id,data.t,data.t) : null;
+    const pv = data?.pt ? metricValue(id,data.pt,data.pt) : null;
+    const label = def.label + (groupId ? ' — ' + (group ? group.name || 'گروه ' + fa(campaignGroups().indexOf(group)+1) : 'گروه حذف‌شده') : '');
+    const edit = groupId ? key + '@' + groupId : key;
+    return `<div class="kpi-t" data-card="${esc(key)}">${GRIP}
       ${metricIcon(def)}
-      ${E('l:' + id, esc(def.label), '', 'div', 'kpi-l')}
-      ${E('v:' + id, esc(fmtMetric(def, v)), '', 'div', 'kpi-v')}
-      ${def.money ? E('u:' + id, 'تومان', '', 'div', 'kpi-u') : ''}
-      ${E('d:' + id, deltaHtml(def, v, pv, d), '', 'div')}
+      ${E('l:' + edit, esc(label), '', 'div', 'kpi-l')}
+      ${E('v:' + edit, esc(fmtMetric(def, v)), '', 'div', 'kpi-v')}
+      ${def.money ? E('u:' + edit, 'تومان', '', 'div', 'kpi-u') : ''}
+      ${E('d:' + edit, deltaHtml(def, v, pv, d), '', 'div')}
     </div>`;
   }).join('');
   return `<section class="slide">${slideHead(R, s, file ? fileSourceLabel(s) : periodOf(d))}
@@ -3613,7 +3642,10 @@ function wireDeck(R){
       if(s.source === 'file'){
         const order = ids.map(id => Number(id.slice(2)));
         s.file.valueCols = [...order, ...s.file.valueCols.filter(index => !order.includes(index))];
-      }else if(s.type === 'kpis' || s.type === 'table') s.metrics = [...ids, ...(s.metrics || []).filter(id => !ids.includes(id))];
+      }else if(s.type === 'kpis'){
+        const cards = kpiCards(s);
+        setKpiCards(s,[...ids.map(key => cards.find(c => c.key === key)), ...cards.filter(c => !ids.includes(c.key))]);
+      }else if(s.type === 'table') s.metrics = [...ids, ...(s.metrics || []).filter(id => !ids.includes(id))];
       else s.tileOrder = ids;
       saveCfg();
       renderDeck(R);
@@ -3801,6 +3833,26 @@ function periodEditor(R, per, scope){
       ${excl.length ? `<div class="chips" style="margin:18px 0 0">${excl.map(d => `<button type="button" class="chip on" data-pscope="${scope}" data-pexdel="${d}" title="برگردوندن این روز">${esc(jWeekday(d))} ✕</button>`).join('')}</div>` : ''}
     </div>`;
 }
+function kpiFilters(s,i,usable){
+  const groups = campaignGroups(), cards = kpiCards(s);
+  if(!groups.length && !cards.some(c => c.groupId || c.key !== c.id)) return '';
+  const rows = cards.map(({id,groupId},j) => {
+    const metric = usable.find(m => m.id === id);
+    if(!metric) return '';
+    const name = esc(metric.label);
+    return `<div class="kpi-filter">
+      <span>${name}</span>
+      <select class="inp" data-s="${i}" data-kpi-group="${j}" aria-label="گروه کمپین برای ${name}">
+        <option value="">مثل اسلاید</option>
+        ${groupId && !groups.some(g => g.id === groupId) ? '<option selected disabled>گروه حذف‌شده</option>' : ''}
+        ${groups.map((g,n) => `<option value="${esc(g.id)}" ${groupId === g.id ? 'selected' : ''}>${esc(g.name || 'گروه ' + fa(n+1))}</option>`).join('')}
+      </select>
+      <button type="button" class="btn sm" data-slide-index="${i}" data-kpi-copy="${j}" aria-label="تکرار ${name}">+ تکرار</button>
+      ${cards.some((c,k) => k !== j && c.id === id) ? `<button type="button" class="btn sm danger" data-slide-index="${i}" data-kpi-remove="${j}" aria-label="حذف این کارت ${name}">×</button>` : ''}
+    </div>`;
+  }).join('');
+  return rows ? `<div class="field"><span>گروه کمپین هر کارت</span>${rows}</div>` : '';
+}
 function renderSettings(R){
   destroyCharts();
   if(!R.minDate){
@@ -3965,7 +4017,7 @@ function renderSettings(R){
         ${!fileSrc && s.type === 'briefOverview' ? `<div class="field"><span>بخش‌های قابل نمایش در نمای کلی</span><div class="metric-checks">${briefScopes.map(({id,title}) => `<label class="check"><input type="checkbox" data-s="${i}" data-brief-scope="${id}" ${s.scopeVisible?.[id] !== false ? 'checked' : ''}>${esc(title)}</label>`).join('')}</div><p class="hint">برای تغییر عنوان، نام مدیوم یا تعداد کمپین، در حالت ویرایش روی متن آن کلیک کن.</p></div>` : ''}
         ${!fileSrc && s.segment ? '<p class="hint">تفکیک ارسالی و غیرارسالی از نام و نوع کمپین انجام می‌شود. برای تعیین کمپین‌های این بخش، انتخاب دستی را فعال کن.</p>' : ''}
         ${s.type === 'gallery' ? `<label class="field"><span>تعداد نمونه‌های تبلیغ</span><input class="inp" type="number" min="1" max="${MAX_SAMPLE_COUNT}" data-s="${i}" data-prop="sampleCount" value="${sampleCount(s.sampleCount)}"></label>` : ''}
-        ${deliveryTableFilters(R,s)}${isMockup(s) ? mockUpload(s) : ''}${srcBlock}${mets}${camps}
+        ${deliveryTableFilters(R,s)}${isMockup(s) ? mockUpload(s) : ''}${srcBlock}${mets}${!fileSrc && s.type === 'kpis' ? kpiFilters(s,i,usable) : ''}${camps}
         ${slideGroupsOf().length ? `<div class="field"><span>گروه اسلاید${slideGroupOf(s) ? ' — فیلترهای گروه برای این اسلاید اعمال می‌شن مگه اینکه خود اسلاید تنظیم خودش رو داشته باشه' : ''}</span>
           <select class="inp" data-s="${i}" data-prop="group" style="max-width:340px"><option value="">بدون گروه</option>
           ${slideGroupsOf().map(g => `<option value="${esc(g.id)}" ${s.group === g.id ? 'selected' : ''}>${esc(g.name || 'گروه بی‌نام')}</option>`).join('')}</select></div>` : ''}
@@ -4317,7 +4369,10 @@ function wireSettings(R){
     if(!id || !confirm('این شاخص از قالب و اسلایدهای آن حذف شود؟')) return;
     cfg.formulas = cfg.formulas.filter(m => m.id !== id);
     if(Array.isArray(cfg.enabledMetrics)) cfg.enabledMetrics = cfg.enabledMetrics.filter(key => key !== id);
-    cfg.slides.forEach(s => { if(s.metrics) s.metrics = s.metrics.filter(k => k !== id); });
+    cfg.slides.forEach(s => {
+      if(s.kpiCards) setKpiCards(s,s.kpiCards.filter(c => c.id !== id));
+      else if(s.metrics) s.metrics = s.metrics.filter(k => k !== id);
+    });
     saveCfg(); rerender();
   };
   // A slide's Campaign Name boxes follow its campaign ticks.
@@ -4559,6 +4614,14 @@ function wireSettings(R){
     }
     if(el.dataset.briefScope){
       s.scopeVisible = {...s.scopeVisible, [el.dataset.briefScope]:el.checked};
+    }else if(el.dataset.kpiGroup !== undefined){
+      const cards = kpiCards(s);
+      cards[+el.dataset.kpiGroup].groupId = el.value;
+      setKpiCards(s,cards);
+    }else if(el.dataset.metric && s.type === 'kpis'){
+      const id = el.dataset.metric, cards = kpiCards(s);
+      setKpiCards(s,el.checked ? [...cards,{id,key:id}] : cards.filter(c => c.id !== id));
+      saveCfg(); rerender(['set-' + s.id]); return;
     }else if(el.dataset.metric){
       const set = new Set(s.metrics || []);
       el.checked ? set.add(el.dataset.metric) : set.delete(el.dataset.metric);
@@ -4654,6 +4717,15 @@ function wireSettings(R){
     saveCfg();
   });
   view.addEventListener('click', e => {
+    const action = e.target.closest('[data-kpi-copy],[data-kpi-remove]');
+    if(action){
+      const s = cfg.slides[+action.dataset.slideIndex], cards = kpiCards(s);
+      const j = +(action.dataset.kpiCopy ?? action.dataset.kpiRemove);
+      if(action.dataset.kpiCopy !== undefined) cards.splice(j+1,0,{id:cards[j].id,key:'card-' + uid()});
+      else cards.splice(j,1);
+      setKpiCards(s,cards);
+      saveCfg(); rerender(['set-' + s.id]); return;
+    }
     const b = e.target.closest('[data-move],[data-dup],[data-del],[data-add],[data-sall],[data-snone],[data-default]');
     if(!b) return;
     const extra = [];
