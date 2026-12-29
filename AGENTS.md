@@ -655,4 +655,4 @@ Tabdeal CPA slides classify campaigns by Medium in Tabdeal - CPA Data. Only fall
 
 Campaign type: campaignPrefixType in index.html precedes sheet types in messages and slides. Keep manual overrides.
 
-Snapp Doctor is a traffic section under Snapp. Only Yektanet is active. Clicks and CPC are used pending Looker setup.
+Snapp Doctor is a traffic section under Snapp. Blend Data joins daily Clinic sessions and panel totals. Cost R is actual spend. Slides use billed Cost.

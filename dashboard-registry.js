@@ -242,11 +242,11 @@ function talaeenWebRow(r) {
 function snappDoctorProject(theme){
   return {
     id:'snappdoctor',group:'snapp',groupTitle:'اسنپ',partTitle:'اسنپ دکتر',title:'اسنپ دکتر',
-    subtitle:'Yektanet',logo:'/snapp-logo.svg',theme,
-    spreadsheetId:'1D7lbj9Ec8RH0hug5xjaouTE4eCJ7P74YCPjyon5R4Rg',refSheet:'Yektanet',costSheet:'Yektanet',
+    subtitle:'Snapp Doctor Clinic · Looker × Yektanet',logo:'/snapp-logo.svg',theme,
+    spreadsheetId:'1D7lbj9Ec8RH0hug5xjaouTE4eCJ7P74YCPjyon5R4Rg',refSheet:'Blend Data',costSheet:'Blend Data',
     ownDateFilter:true,defaultRangeDays:30,hideSegmentAnalysis:true,includeUnmatchedCost:true,
-    conversionCol:'Clicks',conversionLabel:'کلیک',cpaLabel:'هزینه به ازای کلیک',
-    impressionsCol:'Impressions',clicksCol:'Clicks',
-    costPerMetrics:[{col:'Impressions',label:'نمایش',campaignTable:true,countCard:true,noRate:true}]
+    conversionCol:'Sessions',conversionLabel:'سشن',cpaLabel:'هزینه واقعی هر سشن',
+    impressionsCol:'Impression',clicksCol:'Click',
+    costCol:'Cost R',costLabel:'هزینه واقعی یکتانت',billedCol:'Cost'
   };
 }

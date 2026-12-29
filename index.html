@@ -5557,9 +5557,9 @@ async function loadProject(project){
       [project.impressionsCol, project.clicksCol, project.costCol, project.conversionCol, project.installsCol, ...project.extraMetricCols.ref]);
     if(project.costComponents) costRows = costRows.map(row=>({...row,
       [project.costCol]:project.costComponents.reduce((sum,col)=>sum+toNumber(row[col]),0)}));
-    // Tabdeal slides use the client Cost for both campaign picks and report totals.
+    // Tabdeal and Snapp Doctor slides use the client Cost for both campaign picks and report totals.
     // Keep Real Cost available as a separate source metric.
-    const spendCol = CORE_MODE && project.id === 'tabdeal-cpa' ? project.billedCol : project.costCol;
+    const spendCol = CORE_MODE && ['tabdeal-cpa','snappdoctor'].includes(project.id) ? project.billedCol : project.costCol;
     project.rawCost = normalizeCostRows(costRows, project.impressionsCol, project.clicksCol, diag,
                                         [...new Set([...(project.costExtraCols||[]).map(m=>m.col).concat(project.billedCol || [],
                                           (project.costPerMetrics||[]).filter(m=>m.fromCost).map(m=>m.col)), ...project.extraMetricCols.cost])], spendCol, project.costCampaignCol);
