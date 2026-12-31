@@ -5,7 +5,7 @@ Read this first, then read the code you are about to change. `index.html` on `ma
 source of truth; this file is a map. The longer Persian history with every decision and number check
 is `docs/dashboard-handoff.md`.
 
-Last updated: 29 Dec 2026.
+Last updated: 31 Dec 2026.
 
 For a fresh clone, see [README.md](README.md) for setup, access, and which report edits carry over to another browser.
 
@@ -243,12 +243,12 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
   Snapp Pay `Black Friday 405`; Snapp Cab `Snapp City - Oct 2026`, `Nov 2026`,
   `Box - Nov 2026`, `12th Birthday` (added 10 Nov); Snapp Bimeh `Campaign October 2026`; Snapp Box none. Snapp Pay's client message groups by
   Campaign Name.
+- All five Talaeen sections keep both cost-only and action-only campaign days. Define the app campaign set from Adtrace across dates before applying the date filter, since the cost tab also contains web and branding spend.
 - **طلاین** group `talaeen` — sheet `1r9f3Vdl…`, five parts: overview, app (Adtrace KYC), web
   (talaeenWebRow maps total_kyc_users to KYC and utm_campaign to Campaign.
   `Web - Campaign` Verified before 23 Oct, `Web - Taline Data` KYC from 23 Oct; KYC from `Cost - Yektanet` as
   `costExtraCols`), wheel (`wheel-sp`), CPA (`talaeen-cpa`: KYC from `Web - Taline Data` for `cpa-*` campaigns,
-  cost = `Panel Cost` from `CPA Panel`, `dealPrice: 250000`, profit = Cost − Panel Cost; **not yet verified on
-  real data** — compare with the `CPA - Profit` tab the first time).
+  cost = `Panel Cost` from `CPA Panel`, `dealPrice: 250000`, profit = Cost − Panel Cost; panel spend matched `CPA - Profit` for 6 Oct–30 Nov 2026, but the live KYC source had 78 more actions than that tab).
 - **ویپاد** `wepod` — `Wepod - Metrix` (`v2_national`) × `Wepod - Yektanet`; `sign_up` as `costPerMetrics`
   (`sinceFirst`, count card, in client message).
 - **بلو** group `blue` (4 parts): Blue (`Card Order`; all campaigns except `biz-*`, `sl-*`, `bj*`,

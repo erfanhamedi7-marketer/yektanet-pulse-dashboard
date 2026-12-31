@@ -1496,11 +1496,10 @@ const ALL_PROJECTS = [
     creativeCol: 'Creative',
     impressionsCol: 'Impression',
     clicksCol: 'Click',
-    // Adtrace decides what this page is about: cost joins onto the days and
-    // campaigns it reports, and nothing else. That is what keeps the web
-    // campaigns' spend off an install page without having to guess at the
-    // naming — the install campaigns are simply the ones Adtrace tracks.
-    // (The overview still reports the sheet's whole spend.)
+    // Identify app campaigns across Adtrace history, then keep either side
+    // of each day without importing unrelated spend from the shared cost tab.
+    excludeCampaign: (key, ctx) => !ctx.refCampaigns.Adtrace.has(key),
+    includeUnmatchedCost: true,
     ownDateFilter: true,
     defaultRangeDays: 30,
     theme: BRANDS.talaeen
