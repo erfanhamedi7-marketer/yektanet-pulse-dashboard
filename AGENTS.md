@@ -243,7 +243,7 @@ Sheet ids are in the code; the main ones are repeated here for orientation.
   Snapp Pay `Black Friday 405`; Snapp Cab `Snapp City - Oct 2026`, `Nov 2026`,
   `Box - Nov 2026`, `12th Birthday` (added 10 Nov); Snapp Bimeh `Campaign October 2026`; Snapp Box none. Snapp Pay's client message groups by
   Campaign Name.
-- All five Talaeen sections keep both cost-only and action-only campaign days. Define the app campaign set from Adtrace across dates before applying the date filter, since the cost tab also contains web and branding spend.
+- All five Talaeen sections keep both cost-only and action-only campaign days. App and overview use talaeenAppCampaign to include all historical Adtrace campaigns plus any normalized name containing cpi, even without Adtrace rows. Overview also includes its existing web campaigns.
 - **طلاین** group `talaeen` — sheet `1r9f3Vdl…`, five parts: overview, app (Adtrace KYC), web
   (talaeenWebRow maps total_kyc_users to KYC and utm_campaign to Campaign.
   `Web - Campaign` Verified before 23 Oct, `Web - Taline Data` KYC from 23 Oct; KYC from `Cost - Yektanet` as

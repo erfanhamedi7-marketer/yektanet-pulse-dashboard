@@ -230,6 +230,11 @@ function azkivamProjects(){
   ];
 }
 
+// Campaign keys are normalized before filtering. CPI spend can precede Adtrace.
+function talaeenAppCampaign(key, ctx) {
+  return key.includes('cpi') || ctx.refCampaigns.Adtrace.has(key);
+}
+
 // Keep the metric names used by saved Talaeen slides and campaign matching.
 function talaeenWebRow(r) {
   return {

@@ -1501,7 +1501,7 @@ const ALL_PROJECTS = [
     partTitle: 'نمای کلی',
     title: 'طلاین — نمای کلی',
     logo: '/taline-logo.jpg',
-    subtitle: 'اپلیکیشن: همه‌ی کمپین‌های شیت Adtrace (KYC) — وب: کمپین‌های شامل ‎-web‎ یا ‎sl-‎ از Web - Campaign (Verified؛ از ۲۳ اکتبر Web - Taline Data، KYC) — هزینه‌ی همین کمپین‌ها از Cost - Yektanet',
+    subtitle: 'اپلیکیشن: کمپین‌های Adtrace و هر کمپین دارای CPI در نام (KYC از Adtrace) — وب: کمپین‌های شامل ‎-web‎ یا ‎sl-‎ از Web - Campaign (Verified؛ از ۲۳ اکتبر Web - Taline Data، KYC) — هزینه‌ی همین کمپین‌ها از Cost - Yektanet',
     spreadsheetId: '1r9f3Vdl6ldgQeL50tHX4TxjVP0H_UxYeYFKhGFp0yeQ',
     // Both conversion sheets, summed per Date + Campaign — each names the
     // conversion differently. Every campaign Adtrace tracks is an app campaign
@@ -1519,10 +1519,7 @@ const ALL_PROJECTS = [
     clicksCol: 'Clicks',
     ownDateFilter: true,
     defaultRangeDays: 30,
-    // The overview is the app campaigns plus the web campaigns — cost included —
-    // and nothing else: a campaign counts if Adtrace reports it or its name
-    // marks it as web.
-    excludeCampaign: (key, ctx) => !(ctx.refCampaigns['Adtrace'].has(key) || talaeenOverviewWeb(key)),
+    excludeCampaign: (key, ctx) => !(talaeenAppCampaign(key, ctx) || talaeenOverviewWeb(key)),
     // Spend on those campaigns counts even on days with no KYC / Verified row.
     includeUnmatchedCost: true,
     hideDeepAnalysis: true,
@@ -1534,7 +1531,7 @@ const ALL_PROJECTS = [
     logo: '/taline-logo.jpg',
     partTitle: 'نصب اپلیکیشن',
     title: 'طلاین — نصب اپلیکیشن',
-    subtitle: 'Adtrace (مرجع) × Cost - Yektanet — کمپین‌هایی که Adtrace گزارش کرده',
+    subtitle: 'Adtrace (مرجع) × Cost - Yektanet — کمپین‌های Adtrace و هر کمپین دارای CPI در نام',
     spreadsheetId: '1r9f3Vdl6ldgQeL50tHX4TxjVP0H_UxYeYFKhGFp0yeQ',
     refSheet: 'Adtrace',
     costSheet: 'Cost - Yektanet',
@@ -1546,9 +1543,7 @@ const ALL_PROJECTS = [
     creativeCol: 'Creative',
     impressionsCol: 'Impressions',
     clicksCol: 'Clicks',
-    // Identify app campaigns across Adtrace history, then keep either side
-    // of each day without importing unrelated spend from the shared cost tab.
-    excludeCampaign: (key, ctx) => !ctx.refCampaigns.Adtrace.has(key),
+    excludeCampaign: (key, ctx) => !talaeenAppCampaign(key, ctx),
     includeUnmatchedCost: true,
     ownDateFilter: true,
     defaultRangeDays: 30,
