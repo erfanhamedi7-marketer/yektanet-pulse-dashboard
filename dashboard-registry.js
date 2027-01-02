@@ -113,8 +113,8 @@ function utmCampaignMatch(first,second){
 function wallgoldAndTabdealProjects(){
   const pages = [];
   for(const [group,groupTitle,spreadsheetId,logo,accent,ink] of [
-    ['wallgold','وال‌گلد','1y3WSl-nQ8Jxyf3llin9vQ99OmoCNnU-3cKT50fhmTDQ','/wallgold-monogram.svg','#CF8C06','#805500'],
-    ['tabdeal','تبدیل','1SNohtXlz3KuD0HHdsuwL5D0FjVd8ACTKpPfO0GiKSdM','/tabdeal-logo-light.svg','#F0B90B','#715400']
+    ['wallgold','وال‌گلد','1y3WSl-nQ8Jxyf3llin9vQ99OmoCNnU-3cKT50fhmTDQ','./wallgold-monogram.svg','#CF8C06','#805500'],
+    ['tabdeal','تبدیل','1SNohtXlz3KuD0HHdsuwL5D0FjVd8ACTKpPfO0GiKSdM','./tabdeal-logo-light.svg','#F0B90B','#715400']
   ]){
     const base = {group,groupTitle,spreadsheetId,logo,ownDateFilter:true,defaultRangeDays:30,
       theme:{accent,ink,accent2:'#217357',accentSoft:'rgba(214,157,6,0.15)'},
@@ -161,7 +161,7 @@ function poolinoProject(){
 
 function lineProject(){
   return {
-    id:'line',title:'لاین',subtitle:'Looker × Yektanet',logo:'/line-logo.png',
+    id:'line',title:'لاین',subtitle:'Looker × Yektanet',logo:'./line-logo.png',
     spreadsheetId:'1o0u_q49MhuX1_LRs5U7jueeQ-NTOgiXQ0n54W0nORXM',
     refSheet:'Looker',refCampaignCol:'Session campaign',costSheet:'Yektanet',
     campaignMatch:{first:'Session campaign',second:'Session Medium',cost:'Campaign',keep:true},
@@ -180,7 +180,7 @@ function lineProject(){
 
 function sernaProject(){
   return {
-    id:'serna',title:'سرنا',subtitle:'Yektanet',logo:'/serna-logo.jpeg',
+    id:'serna',title:'سرنا',subtitle:'Yektanet',logo:'./serna-logo.jpeg',
     spreadsheetId:'1FSfR1C2Wi1_TzG0e7Je97x-4jwxOL283El1AeJJlYcM',
     refSheet:'Yektanet',costSheet:'Yektanet',ownDateFilter:true,defaultRangeDays:30,
     conversionCol:'Lead',conversionLabel:'ثبت‌نام',cpaLabel:'هزینه به ازای ثبت‌نام',
@@ -212,7 +212,7 @@ function azkivamCreditRateCard(joined, daily, prev, withDays, fmtNum, deltaOf){
 }
 
 function azkivamProjects(){
-  const base={logo:'/azkivam-logo.png',logoWide:true,group:'azkivam',groupTitle:'ازکی وام',spreadsheetId:'1fwSt6REkBos43znlHyUKupc3C5uKniX_ivOyn8ElaB0',
+  const base={logo:'./azkivam-logo.png',logoWide:true,group:'azkivam',groupTitle:'ازکی وام',spreadsheetId:'1fwSt6REkBos43znlHyUKupc3C5uKniX_ivOyn8ElaB0',
     ownDateFilter:true,defaultRangeDays:30,includeUnmatchedCost:true,
     impressionsCol:'Impressions',clicksCol:'Clicks',conversionCol:'Signup',
     conversionLabel:'ثبت‌نام',cpaLabel:'هزینه به ازای ثبت‌نام',
@@ -247,7 +247,7 @@ function talaeenWebRow(r) {
 function snappDoctorProject(theme){
   return {
     id:'snappdoctor',group:'snapp',groupTitle:'اسنپ',partTitle:'اسنپ دکتر',title:'اسنپ دکتر',
-    subtitle:'Snapp Doctor Clinic · Looker × Yektanet',logo:'/snapp-logo.svg',theme,
+    subtitle:'Snapp Doctor Clinic · Looker × Yektanet',logo:'./snapp-logo.svg',theme,
     spreadsheetId:'1D7lbj9Ec8RH0hug5xjaouTE4eCJ7P74YCPjyon5R4Rg',refSheet:'Blend Data',costSheet:'Blend Data',
     ownDateFilter:true,defaultRangeDays:30,hideSegmentAnalysis:true,includeUnmatchedCost:true,
     conversionCol:'Sessions',conversionLabel:'سشن',cpaLabel:'هزینه واقعی هر سشن',

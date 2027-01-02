@@ -657,3 +657,6 @@ Tabdeal CPA slides classify campaigns by Medium in Tabdeal - CPA Data. Only fall
 Campaign type: campaignPrefixType in index.html precedes sheet types in messages and slides. Keep manual overrides.
 
 Snapp Doctor is a traffic section under Snapp. Blend Data joins daily Clinic sessions and panel totals. Cost R is actual spend. Slides use billed Cost.
+
+### Personal GitHub Pages access
+Use relative asset paths, including the slide engine frame. On the project Pages URL and local loopback port 18764, auth.js routes only dashboard API calls to the personal computer. It requires the separately installed Pulse launcher and a new one-time code on sign-in. Keep the launcher, service key, sheet settings and data outside the published repository. Other deployments retain the same-origin API.

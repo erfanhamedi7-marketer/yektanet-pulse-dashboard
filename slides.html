@@ -4,16 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Weekly Slides</title>
-<link rel="stylesheet" href="/tara-report-font.css" id="taraFont">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="alternate icon" href="/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="./tara-report-font.css" id="taraFont">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="./favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <meta name="theme-color" content="#F7F3EA">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<script src="/auth.js"></script>
-<script src="/lib/delivery-report.js"></script>
-<script id="chartLibrary" src="/lib/chartjs/chart.umd.min.js"></script>
+<script src="./auth.js"></script>
+<script src="./lib/delivery-report.js"></script>
+<script id="chartLibrary" src="./lib/chartjs/chart.umd.min.js"></script>
 <style>
   :root{
     --bg:#F7F3EA;
@@ -662,7 +662,7 @@
   .tara-findings h3{margin:12px 0 4px;color:#d4cbdc}
 
 </style>
-<script defer src="/excel-export.js"></script>
+<script defer src="./excel-export.js"></script>
 </head>
 <body class="editing">
 <div class="wrap">
@@ -677,7 +677,7 @@
       </div>
     </div>
     <div class="topbar-right">
-      <a class="btn sm" href="/">داشبورد</a>
+      <a class="btn sm" href="./">داشبورد</a>
       <div class="status-pill"><span class="dot loading" id="statusDot"></span><span id="statusText">در حال بارگذاری…</span></div>
     </div>
   </div>
@@ -1018,7 +1018,7 @@ function periodLabel(from, to){
 function loadCore(){
   return new Promise((resolve, reject)=>{
     const f = document.createElement('iframe');
-    f.src = '/index.html?core';
+    f.src = './index.html?core';
     f.hidden = true; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.title = 'core';
     f.onload = ()=>{
       const c = f.contentWindow && f.contentWindow.dashCore;
@@ -2504,7 +2504,7 @@ function renderBrief(R,s,num){
   const kicker = file ? fileSourceLabel(s) : periodOf(d);
   const head = overview ? `<header class="brief-hero"><div>${E('label',esc(S.cfg.kicker || 'گزارش عملکرد کمپین'),'','span','brief-kicker')}${E('title',esc(S.cfg.title),'','h1')}${E('client',esc(R.title),'','strong')} · ${fontText('kicker',esc(kicker))}</div>
     <div class="brief-logos"><div class="brief-logo-box brief-client-logo s-logo-btn" data-logo title="تغییر لوگوی مشتری">${logoHtml(R)}</div>
-    <div class="brief-logo-box yektanet"><img src="/yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,kicker);
+    <div class="brief-logo-box yektanet"><img src="./yektanet-brief-logo.png" alt="یکتانت"></div></div></header>` : slideHead(R,s,kicker);
   return `<section class="slide brief-sheet${overview ? ' brief-overview' : ''}">${head}<div class="s-body"><div class="brief-content">${overview ? E('overviewHeading',esc(s.title),'','h2') : ''}<div class="brief-kpis">${cards}</div><div class="${s.type === 'briefTable' ? 'brief-table-detail' : 'brief-pair'}">${detail}</div></div></div>${slideFoot(R, s, num)}</section>`;
 }
 const deliverySourceKey = (R, kind) => 'delivery-source|' + R.id + '|' + kind;
@@ -5372,7 +5372,7 @@ async function exportHtml(){
   let library = '', taraFont = '', taraViewerCss = '';
   try{
     const assets = [$('#taraFont').href];
-    if(tara) assets.push('/tara-viewer.css');
+    if(tara) assets.push('./tara-viewer.css');
     [taraFont, taraViewerCss = ''] = await Promise.all(assets.map(async url => {
       const res = await fetch(url);
       if(!res.ok) throw Error();

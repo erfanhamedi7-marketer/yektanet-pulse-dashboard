@@ -4,7 +4,7 @@
   function library() {
     if (!loading) loading = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/lib/exceljs.min.js';
+      script.src = './lib/exceljs.min.js';
       script.onload = () => resolve(window.ExcelJS);
       script.onerror = () => { loading = null; reject(new Error('ExcelJS')); };
       document.head.append(script);

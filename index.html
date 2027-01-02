@@ -4,18 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Management Dashboard</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="alternate icon" href="/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="./favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <meta name="theme-color" content="#F7F3EA">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<script src="/auth.js"></script>
-<script src="/dashboard-settings.js"></script>
-<script src="/dashboard-registry.js"></script>
-<script src="/panel-cpa.js"></script>
-<link rel="stylesheet" href="/dashboard-settings.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="./auth.js"></script>
+<script src="./dashboard-settings.js"></script>
+<script src="./dashboard-registry.js"></script>
+<script src="./panel-cpa.js"></script>
+<link rel="stylesheet" href="./dashboard-settings.css">
+<script src="./lib/chartjs/chart.umd.min.js"></script>
 <style>
   :root{
     /* Warm paper: the page is a cream wash, every panel is plain white, and
@@ -756,7 +756,7 @@
   .client-msg b{font-weight:800;}
   .client-msg:focus{outline:2px solid var(--accent-ink);outline-offset:1px;background:var(--surface);}
 </style>
-<script defer src="/excel-export.js"></script>
+<script defer src="./excel-export.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1059,7 +1059,7 @@ function arzplusSections(){
       conversion: 'Purchase',
       costPer: [{col:'KYC'}, {col:'Deposit'}],
       theme: BRANDS.arzplus,
-      logo: '/Arzplus%20-Logo.png',
+      logo: './Arzplus%20-Logo.png',
       // The Yektanet tab carries every advertiser account; the web one is the
       // only one whose rows fill the (Web) conversion columns.
       webAdvertiserId: '65519',
@@ -1224,7 +1224,7 @@ function snappSections(){
     partTitle: part.partTitle,
     title: part.title,
     subtitle: 'Blend Data (روزانه) × Budgeting (بودجه هر کمپین)',
-    logo: '/snapp-logo.svg',
+    logo: './snapp-logo.svg',
     kind: 'budget',
     spreadsheetId: part.spreadsheetId,
     blendSheet: 'Blend Data',
@@ -1255,7 +1255,7 @@ function talaseaSections(){
     partTitle: part.partTitle,
     title: part.partTitle,
     subtitle: `${part.sheet} — هزینه و KYC`,
-    logo: '/talasea-logo.jpg',
+    logo: './talasea-logo.jpg',
     spreadsheetId: '1Gp30Q3tpfJw0Z8NNHOcCpvptyKZnh0ABw3P5Prf5BP8',
     refSheet: part.sheet,
     costSheet: part.sheet,
@@ -1296,7 +1296,7 @@ function talaseaAppSection(id, title, brand, hasCafe){
     partTitle: title,
     title,
     subtitle: `${brand} - Metrix (نصب و Verification) × ${brand} - App (هزینه) — CPI و هزینه به ازای Verification${hasCafe ? '، درون اپلیکیشن و کافه بازار' : ''}`,
-    logo: '/talasea-logo.jpg',
+    logo: './talasea-logo.jpg',
     kind: 'cpi',
     spreadsheetId: '1Gp30Q3tpfJw0Z8NNHOcCpvptyKZnh0ABw3P5Prf5BP8',
     refSheet: `${brand} - Metrix`,
@@ -1336,7 +1336,7 @@ function yektanetExportSections(){
     // Engaged sessions and Form OTP come from GA4, joined on Date + Campaign,
     // every campaign, from 28 Oct when the GA4 tab starts.
     {id:'firouzeh',  title:'فیروزه', spreadsheetId:'10hRbyK0f2x7jrzZ8vYgQA8GoG_xONdL73AwXAsPPYLI',
-     conversionCol:'Form OTP', theme: BRANDS.firouzeh, logo:'/Firouzeh%20Logo.jpg',
+     conversionCol:'Form OTP', theme: BRANDS.firouzeh, logo:'./Firouzeh%20Logo.jpg',
      subtitle:'GA4 - Daily Report (Sessions، Engaged sessions، Avg. Engagement Time per Session، Form OTP) × Yektanet - Export (هزینه) — از ۲۸ اکتبر',
      extra:{
        refSheet: 'GA4 - Daily Report',
@@ -1364,12 +1364,12 @@ function yektanetExportSections(){
     // The install campaigns (inapp-cpi-*) have their own part, read against
     // App Metrica (taraAppSection), so they are left out of this one.
     {id:'tara',      title:'تارا',   spreadsheetId:'1OJcJVwBH2qBftWC9W1ddVgnPXfRuQdzYjYWbGWPqv5Q',
-     conversionCol:'Lead', theme: BRANDS.tara, logo:'/Tara%20-%20Logo.jpg',
+     conversionCol:'Lead', theme: BRANDS.tara, logo:'./Tara%20-%20Logo.jpg',
      group:'tara', groupTitle:'تارا', partTitle:'تارا',
      keep: key => !key.startsWith(TARA_APP_PREFIX), dropLabel: TARA_APP_PREFIX + '*'},
     {id:'technopay', title:'تکنوپی', spreadsheetId:'1izpnAk0BM49IMTsBv1HTuEUh5dCTT61ukMA-fklLOgk',
      conversionCol:'Validation', costPer:[{col:'Lead'}], theme: BRANDS.technopay,
-     logo:'/Technopay%20Logo.jpg',
+     logo:'./Technopay%20Logo.jpg',
      // GA4's own count of the same conversion, beside Yektanet's (which stays
      // the one the dashboard prices).
      compareConversion:{sheet:'GA4 - Export', col:'Validation', source:'GA4', ownSource:'یکتانت'}}
@@ -1417,7 +1417,7 @@ function taraAppSection(){
     partTitle: 'تارا - اپلیکیشن',
     title: 'تارا — اپلیکیشن',
     subtitle: `Tara - App Metrica (مرجع) × Yektanet - Export — فقط کمپین‌های ${TARA_APP_PREFIX}*، تبدیل Sign Up`,
-    logo: '/Tara%20-%20Logo.jpg',
+    logo: './Tara%20-%20Logo.jpg',
     spreadsheetId: '1OJcJVwBH2qBftWC9W1ddVgnPXfRuQdzYjYWbGWPqv5Q',
     refSheet: 'Tara - App Metrica',
     costSheet: 'Yektanet - Export',
@@ -1461,7 +1461,7 @@ const ALL_PROJECTS = [
     title: 'شهر لوازم خانگی',
     tabTitle: 'شهر لوازم خانگی',
     subtitle: CORE_MODE ? 'Yektanet - Export — همه کمپین‌ها' : 'Yektanet - Export — فقط کمپین‌های شامل -prf',
-    logo: '/shahr-logo.svg',
+    logo: './shahr-logo.svg',
     spreadsheetId: '1sjDcBvUZhJKpBzBngCWmxOXURR0MzPdjs9p8v5CyUxU',
     // One single sheet holds both the conversion data and the cost data.
     refSheet: 'Yektanet - Export',
@@ -1500,7 +1500,7 @@ const ALL_PROJECTS = [
     groupTitle: 'طلاین',
     partTitle: 'نمای کلی',
     title: 'طلاین — نمای کلی',
-    logo: '/taline-logo.jpg',
+    logo: './taline-logo.jpg',
     subtitle: 'اپلیکیشن: کمپین‌های Adtrace و هر کمپین دارای CPI در نام (KYC از Adtrace) — وب: کمپین‌های شامل ‎-web‎ یا ‎sl-‎ از Web - Campaign (Verified؛ از ۲۳ اکتبر Web - Taline Data، KYC) — هزینه‌ی همین کمپین‌ها از Cost - Yektanet',
     spreadsheetId: '1r9f3Vdl6ldgQeL50tHX4TxjVP0H_UxYeYFKhGFp0yeQ',
     // Both conversion sheets, summed per Date + Campaign — each names the
@@ -1528,7 +1528,7 @@ const ALL_PROJECTS = [
   {
     id: 'talaeen-app',
     group: 'talaeen',
-    logo: '/taline-logo.jpg',
+    logo: './taline-logo.jpg',
     partTitle: 'نصب اپلیکیشن',
     title: 'طلاین — نصب اپلیکیشن',
     subtitle: 'Adtrace (مرجع) × Cost - Yektanet — کمپین‌های Adtrace و هر کمپین دارای CPI در نام',
@@ -1552,7 +1552,7 @@ const ALL_PROJECTS = [
   {
     id: 'talaeen-web',
     group: 'talaeen',
-    logo: '/taline-logo.jpg',
+    logo: './taline-logo.jpg',
     partTitle: 'وب',
     title: 'طلاین — وب',
     subtitle: 'Web - Campaign (مرجع؛ از ۲۳ اکتبر Web - Taline Data، KYC) × Cost - Yektanet — کمپین‌های شامل web یا شروع‌شده با sl',
@@ -1590,7 +1590,7 @@ const ALL_PROJECTS = [
   {
     id: 'talaeen-wheel',
     group: 'talaeen',
-    logo: '/taline-logo.jpg',
+    logo: './taline-logo.jpg',
     partTitle: 'گردونه (ثبت‌نام)',
     title: 'طلاین — گردونه (ثبت‌نام)',
     subtitle: 'Web - Campaign (مرجع) × Cost - Yektanet — فقط کمپین‌های شامل wheel-sp',
@@ -1616,7 +1616,7 @@ const ALL_PROJECTS = [
   {
     id: 'talaeen-cpa',
     group: 'talaeen',
-    logo: '/taline-logo.jpg',
+    logo: './taline-logo.jpg',
     partTitle: 'CPA',
     title: 'طلاین — CPA',
     subtitle: 'Web - Taline Data (KYC) × CPA Panel (Panel Cost) — فقط کمپین‌های cpa-؛ Cost = KYC × ۲۵۰٬۰۰۰، سود = Cost − Panel Cost',
@@ -1647,7 +1647,7 @@ const ALL_PROJECTS = [
   {
     id: 'wepod',
     title: 'ویپاد',
-    logo: '/wepod-logo.jpg',
+    logo: './wepod-logo.jpg',
     tabTitle: 'ویپاد',
     subtitle: 'Wepod - Metrix (مرجع) × Wepod - Yektanet',
     spreadsheetId: '18ohsYVwngt7UJ5BwvBBWdhpQ2IOxO4b08-D4OMm2VEQ',
@@ -1678,7 +1678,7 @@ const ALL_PROJECTS = [
     partTitle: 'بلو',
     title: 'بلو',
     subtitle: 'Adtrace (مرجع) × Yektanet — همه‌ی کمپین‌ها به‌جز biz- (بلو بیزینس)، sl- (سوپر لیگ)، bj، inapp-cpc-shareit و lba-bazar',
-    logo: '/blu-logo.png',
+    logo: './blu-logo.png',
     spreadsheetId: '1DdhvkT6gVXKoDiicgXnXHTq32yZg3aGpJx97RT4wYeU',
     refSheet: 'Adtrace',
     costSheet: 'Yektanet',
@@ -1703,7 +1703,7 @@ const ALL_PROJECTS = [
     partTitle: 'بلو بیزینس',
     title: 'بلو بیزینس',
     subtitle: 'Adtrace (مرجع) × Yektanet — فقط کمپین‌هایی که با biz- شروع می‌شن',
-    logo: '/blu-logo.png',
+    logo: './blu-logo.png',
     spreadsheetId: '1DdhvkT6gVXKoDiicgXnXHTq32yZg3aGpJx97RT4wYeU',
     refSheet: 'Adtrace',
     costSheet: 'Yektanet',
@@ -1724,7 +1724,7 @@ const ALL_PROJECTS = [
     partTitle: 'سوپر لیگ',
     title: 'سوپر لیگ',
     subtitle: 'Adtrace (مرجع) × Yektanet — فقط کمپین‌هایی که با sl- شروع می‌شن',
-    logo: '/blu-logo.png',
+    logo: './blu-logo.png',
     spreadsheetId: '1DdhvkT6gVXKoDiicgXnXHTq32yZg3aGpJx97RT4wYeU',
     refSheet: 'Adtrace',
     costSheet: 'Yektanet',
@@ -1743,7 +1743,7 @@ const ALL_PROJECTS = [
     group: 'blue',
     partTitle: 'بلو جونیور',
     title: 'بلو جونیور',
-    logo: '/blu-junior-logo.png',
+    logo: './blu-junior-logo.png',
     subtitle: 'Adtrace (مرجع) × Yektanet',
     spreadsheetId: '1zBI8XWTlU0huKwd-_IQYvdwxAinvJjAnD7ZPwedO5UA',
     refSheet: 'Adtrace',
@@ -1767,7 +1767,7 @@ const ALL_PROJECTS = [
   {
     id: 'bankino',
     title: 'بانکینو',
-    logo: '/bankino-logo.jpg',
+    logo: './bankino-logo.jpg',
     tabTitle: 'بانکینو',
     subtitle: 'Bankino - Metrix (مرجع) × Bankino - Yektanet',
     spreadsheetId: '1EvYoVf6HYp3Nbo02N47qYtaLesJBDVi9urQvOXVs1LQ',
@@ -1796,7 +1796,7 @@ const ALL_PROJECTS = [
     title: 'آگاه',
     tabTitle: 'آگاه',
     subtitle: 'GA4 - Export (Sessions و CTA Click، کمپین = Ad Term) × Yektanet - Export (هزینه) — هزینه به ازای سشن و CTA Click به تفکیک کمپین',
-    logo: '/agah-logo.png',
+    logo: './agah-logo.png',
     spreadsheetId: '1oG7M3zng4jG57tbKwGyUbfsNGFb_Vu-QQT_-_KBVSck',
     // Yektanet reports no sessions, so GA4's sessions are the conversion and
     // Yektanet only brings the cost. GA4 names the campaign in Ad Term.
@@ -5965,7 +5965,7 @@ async function init(user){
   setStatus(anyError?'err':'live', anyError ? 'بعضی پروژه‌ها خطا دادن — جزئیات توی همون سکشن' : 'همگام‌سازی شد — ' + new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}));
 }
 
-// slides.html loads this page in a hidden frame (`/index.html?core`) to read
+// slides.html loads this page in a hidden frame (`./index.html?core`) to read
 // sheets with the same project rules; there it only hands them over and never
 // draws the dashboard.
 if(CORE_MODE){

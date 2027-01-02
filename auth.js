@@ -4,6 +4,25 @@
 // is on the server: /api/sheet-data answers 401 to anyone without a session.
 (function(){
   'use strict';
+  const localOrigin = 'http://127.0.0.1:18764';
+  const personal = location.origin === localOrigin ||
+    (location.origin === 'https://erfanhamedi7-marketer.github.io' &&
+     location.pathname.startsWith('/yektanet-pulse-dashboard/'));
+  if(personal){
+    const original = window.fetch.bind(window);
+    const key = 'pulse.personal.session';
+    window.fetch = async (url, opts={}) => {
+      if(typeof url !== 'string' || !/^\/api\/(me|login|logout|sheet-data|store)(?:\?|$)/.test(url))
+        return original(url, opts);
+      const headers = new Headers(opts.headers);
+      const token = sessionStorage.getItem(key);
+      if(token) headers.set('Authorization','Bearer '+token);
+      const res = await original(localOrigin+url, {...opts, headers, credentials:'omit', cache:'no-store', redirect:'error'});
+      if(url === '/api/login' && res.ok) sessionStorage.setItem(key,(await res.clone().json()).token);
+      if(url === '/api/logout' || res.status === 401) sessionStorage.removeItem(key);
+      return res;
+    };
+  }
   const root = document.documentElement;
   root.classList.add('auth-pending');
 
@@ -101,7 +120,15 @@
       }else if(state && state.offline){
         msg.textContent = 'به سرور وصل نشد — اینترنت رو چک کن و صفحه رو رفرش کن.';
       }
-      form.username.focus();
+      if(personal){
+        form.username.value = 'local';
+        form.username.closest('label').style.display = 'none';
+        form.password.previousElementSibling.textContent = 'کد یک‌بارمصرف روی کامپیوتر';
+        form.password.autocomplete = 'one-time-code';
+        form.password.inputMode = 'numeric';
+        msg.textContent = state.offline ? 'Pulse را روی کامپیوتر اجرا کن، دسترسی به شبکهٔ محلی را اجازه بده و دوباره تلاش کن.' : 'کد پنجرهٔ Pulse را وارد کن.';
+        form.password.focus();
+      }else form.username.focus();
       form.addEventListener('submit', async e=>{
         e.preventDefault();
         const username = form.username.value.trim(), password = form.password.value;
@@ -120,7 +147,7 @@
             resolve(user);
             return;
           }
-          msg.textContent = res.status === 401 ? 'نام کاربری یا رمز عبور اشتباهه.'
+          msg.textContent = res.status === 401 ? (personal ? 'کد اشتباه یا منقضی شده. کد جدید پنجرهٔ Pulse را وارد کن.' : 'نام کاربری یا رمز عبور اشتباهه.')
                           : res.status === 503 ? 'ورود هنوز روی سرور تنظیم نشده (DASHBOARD_USERS در Vercel).'
                           : 'ورود انجام نشد — دوباره امتحان کن.';
           form.password.select();
@@ -142,6 +169,7 @@
     chip.innerHTML = `<b>${esc(user)}</b><button type="button" class="auth-out">خروج</button>`;
     chip.querySelector('.auth-out').addEventListener('click', async ()=>{
       try{ await fetch('/api/logout', {method:'POST', credentials:'same-origin', cache:'no-store'}); }catch(e){}
+      if(personal) sessionStorage.removeItem('pulse.personal.session');
       location.reload();
     });
     slot.appendChild(chip);
